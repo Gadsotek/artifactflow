@@ -10,7 +10,8 @@ This is not public browsing, recipient identity, or a general publishing system.
 | Expiring | Required expiry; may start multiple viewing sessions before it |
 | One-time | No expiry; exactly one successful explicit redemption |
 
-Both follow the latest current version of one page and are manually revocable.
+Both default to the current version of one page and are manually revocable.
+MCP creation can explicitly pin a retained version of that same page.
 No workspace, taxonomy, identity, search, source, history, provenance, editing,
 MCP, realtime, or authenticated navigation is exposed. Original Office files
 are never shared. Native PDF/DOCX-PDF viewing is download-equivalent even
@@ -53,12 +54,15 @@ policy, format enablement, and active-share ceilings before persisting a hash.
 | Caller | Required authority |
 | --- | --- |
 | Browser | Human with live `PageAccess::canManageAccess` |
-| MCP | `mcp:share`, exact workspace scope, page ownership, live edit access, and effective `allow_editor_page_sharing` |
+| MCP creation | `mcp:share`, exact workspace scope, page ownership, live edit access, and effective `allow_editor_page_sharing` |
+| MCP inventory and revoke | `mcp:share`, exact workspace scope, page ownership, and live edit access |
 
-MCP is Editor-capped even for an underlying Admin and grants no list, revoke,
-or access-management capability. Human/service-account principals follow the
-same owner rule. The returned bearer URL must not enter artifacts, metadata,
-prompts, traces, or logs.
+MCP is Editor-capped even for an underlying Admin. Human and service-account
+principals follow the same owner rule. Inventory reports identifiers, mode,
+state, timestamps, and pin metadata. Bearer URLs, credentials, and secret
+hashes are available only to the relevant issuance or verification code.
+The returned bearer URL must stay out of artifacts, metadata, prompts, traces,
+and logs.
 
 Creation records `page.external_share.created` with non-secret actor/token/session
 attribution, commits, then returns the URL once. Revocation locks page then
@@ -82,7 +86,7 @@ audit/events. Global disable blocks creation, sessions, viewer loads, and
 renewal while retaining inventory.
 
 `external_shares` stores page, copied workspace/access revision, mode/expiry,
-creator, terminal state, hash, and bounded activity facts. Database checks
+optional pinned version UID, creator, terminal state, hash, and bounded activity facts. Database checks
 enforce exclusive mode/expiry combinations. Redemption cannot be reset.
 `external_share_sessions` stores kind, share, credential hash, timestamps, and
 pending expiry/consumption. View sessions have no independent countdown.
@@ -127,8 +131,11 @@ friction, not DRM or proof of recipient identity.
 Every content load/preview issuance checks global policy, live session, share
 revocation/expiry, page existence/archival, copied workspace, and copied access
 revision. PDF/XLSX/DOCX also check live format flags; DOCX requires PDF.
-Moves and relevant access changes invalidate shares. New versions stay visible;
-Deprecated remains viewable with a fixed warning. Historical versions do not.
+Moves and relevant access changes invalidate shares. A live-version link
+follows new versions. A pinned link stays on its selected version and becomes
+unavailable if that version is pruned. Deprecated pages remain viewable with
+a fixed warning. MCP creation also warns the caller about a deprecated page
+or a confirmed successor visible to the token.
 
 Expired/revoked shares remain in authorized inventory for 90 days before
 scheduled pruning. Terminal pending sessions are pruned after 24 hours.
@@ -154,10 +161,17 @@ no-store, nosniff, no CORS/cookies, app-only frame ancestors, and restrictive
 PDF CSP. Native viewing permits save/print/copy and cannot be made revocable
 after delivery. No original XLSX/DOCX bytes are transmitted anonymously.
 
-Share-purpose preview URLs bind share/session, current page/version, copied
+Share-purpose preview URLs bind share/session, page and selected version, copied
 access revision, artifact origin, and expiry no later than preview TTL or the
 expiring share. They contain no raw share secret and are not interchangeable
 with authenticated preview purposes.
+
+HTML and image preview responses retain the exact app-origin CSP framing
+rule and the `DENY` fallback for older clients. Chromium, Firefox, and
+WebKit exercise the cross-origin preview flow. The trusted share shell
+omits the experimental WebRTC directive. HTML artifact responses retain
+it as a defense in depth and can still trigger an unsupported-directive
+message in some engines.
 
 Invalid, missing, expired, redeemed, revoked, moved, archived, access-invalidated,
 disabled, and rate-limited requests share one unavailable status/presentation,

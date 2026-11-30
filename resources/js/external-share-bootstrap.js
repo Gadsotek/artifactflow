@@ -78,7 +78,8 @@ function replaceWithConfirmation(payload, selector) {
   section.appendChild(heading);
   const live = document.createElement('p');
   live.className = 'af-external-card-meta';
-  live.textContent = 'Live artifact · latest version';
+  live.textContent =
+    payload.artifact.pinned_version === true ? 'Pinned version' : 'Live artifact · latest version';
   section.appendChild(live);
 
   if (payload.artifact.mode === 'expires_at' && typeof payload.artifact.expires_at === 'string') {
@@ -98,8 +99,11 @@ function replaceWithConfirmation(payload, selector) {
   explanation.className = 'af-external-warning';
 
   if (payload.artifact.acknowledgement_required === true) {
-    explanation.textContent =
-      'This is a live artifact shared through ArtifactFlow. It may change, and you will see its latest version. Artifacts can contain misleading or harmful content. Never enter passwords, payment details, API keys, recovery codes, or other confidential information. Continue only if you trust the sender and expected this link.';
+    const versionNotice =
+      payload.artifact.pinned_version === true
+        ? 'This link opens a pinned version of an ArtifactFlow artifact.'
+        : 'This is a live artifact shared through ArtifactFlow. It may change, and you will see its latest version.';
+    explanation.textContent = `${versionNotice} Artifacts can contain misleading or harmful content. Never enter passwords, payment details, API keys, recovery codes, or other confidential information. Continue only if you trust the sender and expected this link.`;
   } else {
     explanation.textContent =
       'This link can be opened once. Opening it consumes the link and keeps the artifact available in this browser window.';
@@ -113,7 +117,7 @@ function replaceWithConfirmation(payload, selector) {
   open.type = 'button';
   open.textContent =
     payload.artifact.acknowledgement_required === true
-      ? 'I understand — open artifact'
+      ? 'I understand. Open artifact'
       : 'Open artifact';
   actions.appendChild(open);
   const leave = document.createElement('button');

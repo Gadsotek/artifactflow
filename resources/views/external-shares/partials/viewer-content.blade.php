@@ -5,7 +5,7 @@
 <div class="af-external-viewer-content">
     <header class="af-external-page-header">
         <div>
-            <p class="af-eyebrow">External artifact · Live · latest version</p>
+            <p class="af-eyebrow">{{ $viewer->context->share->pinned_version_uid === null ? 'External artifact · Live · latest version' : 'External artifact · Pinned version' }}</p>
             <h1 data-external-share-title>{{ $viewer->context->page->title }}</h1>
             <div class="af-external-metadata">
                 <span>Version {{ $viewer->version->version_number }}</span>

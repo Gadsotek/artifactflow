@@ -25,6 +25,46 @@ use Illuminate\Support\Facades\Storage;
 
 final class McpWriteContractTest extends McpTestCase
 {
+    public function test_owned_mcp_share_can_pin_list_and_revoke_without_redisclosing_a_secret(): void
+    {
+        Storage::fake('artifacts');
+        $this->enableExternalSharing();
+        $owner = $this->createUser('Share maintainer', 'pin-owner@example.test');
+        $service = $this->createServiceAccount('Share agent', 'pin-agent@example.test');
+        $workspace = app(CreateSharedWorkspace::class)->handle($owner, 'Pinned shares');
+        $this->addMember($workspace, $service, WorkspaceRole::Editor);
+        $page = $this->createPageWithApprovedStatus($service, $workspace, 'Pinned page', '# Original');
+        $other = $this->createPageWithApprovedStatus($owner, $workspace, 'Other page', '# Other original');
+        $token = $this->issueToken($service, ['mcp:share', 'mcp:update'], workspaceUids: [$workspace->uid])->plainTextToken;
+        $invalid = $this->toolErrorPayload($this->callTool($token, 'create_external_share', [
+            'page_uid' => $page->uid, 'mode' => 'one_time', 'version_uid' => $other->current_version_uid,
+        ]));
+        self::assertSame('invalid_request', $invalid['type']);
+        app(\App\Application\PageCatalog\DeprecatePage::class)->handle(
+            $service,
+            new \App\Application\PageCatalog\DeprecatePageCommand($page->uid),
+        );
+        $issued = $this->successfulToolPayload($this->callTool($token, 'create_external_share', [
+            'page_uid' => $page->uid, 'mode' => 'one_time', 'version_uid' => $page->current_version_uid,
+        ]));
+        self::assertSame($page->current_version_uid, $issued['pinned_version_uid']);
+        self::assertSame(['page_deprecated'], $issued['warnings']);
+        $listed = $this->successfulToolPayload($this->callTool($token, 'list_external_shares', ['page_uid' => $page->uid]));
+        $item = $this->payloadList($listed, 'shares')[0];
+        self::assertSame($issued['share_uid'], $item['share_uid']);
+        self::assertSame($page->current_version_uid, $item['pinned_version_uid']);
+        self::assertArrayNotHasKey('url', $item);
+        self::assertArrayNotHasKey('secret_hash', $item);
+        $foreign = $this->toolErrorPayload($this->callTool($token, 'list_external_shares', ['page_uid' => $other->uid]));
+        self::assertSame('not_found', $foreign['type']);
+        $revoked = $this->successfulToolPayload($this->callTool($token, 'revoke_external_share', [
+            'page_uid' => $page->uid, 'share_uid' => $issued['share_uid'],
+        ]));
+        self::assertTrue($revoked['revoked']);
+        $after = $this->successfulToolPayload($this->callTool($token, 'list_external_shares', ['page_uid' => $page->uid]));
+        self::assertSame('revoked', data_get($after, 'shares.0.status'));
+    }
+
     public function test_declared_write_responses_keep_provenance_and_category_fields_consistent(): void
     {
         Storage::fake('artifacts');

@@ -65,6 +65,7 @@ final class ExternalShareLiveState
     {
         return $page->status !== PageStatus::Archived
             && $page->current_version_uid !== null
+            && ($share->pinned_version_uid === null || $page->versions()->whereKey($share->pinned_version_uid)->exists())
             && $page->workspace_uid === $share->page_workspace_uid
             && $page->preview_access_revision === $share->page_access_revision;
     }

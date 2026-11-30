@@ -96,14 +96,16 @@ async function createHtmlPage(page: Page, title: string): Promise<void> {
   await expect(editorForm).toHaveAttribute('data-editor-ready', 'true');
   await page.locator('select[name="type"]').selectOption('html_artifact');
   await page.locator('select[name="mode"]').selectOption('html_paste');
-  await page.locator('input[name="title"]').fill(title);
   await expect(editorForm).toHaveAttribute('data-editor-language', 'html');
   const source = page.locator('[data-source-editor-mount] .cm-content');
   await source.click();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.insertText(
-    '<!doctype html><html><body><p id="external-html-ready">External HTML ready</p><script>document.body.dataset.executed="yes";</script></body></html>',
+    '<!doctype html><html><body><p id="external-html-ready">External HTML ready</p><form method="post"><button type="submit">Send form</button></form><a href="javascript:void(0)">Run local link</a><script>document.body.dataset.executed="yes";</script></body></html>',
   );
+  const titleInput = page.locator('input[name="title"]');
+  await titleInput.fill(title);
+  await expect(titleInput).toHaveValue(title);
   await page.getByRole('button', { name: 'Save page' }).click();
   await expect(page).toHaveURL(/\/pages\/[0-9a-hjkmnp-tv-z]{26}$/u, { timeout: 20_000 });
 }
@@ -203,6 +205,7 @@ test('expiring link picker enforces the installation maximum and renders local v
   browser,
   page,
 }) => {
+  test.setTimeout(90_000);
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10);
   await createUserAndLogin(page, 'external-expiry-picker');
   await createMarkdownPage(page, `External expiry ${suffix}`);
@@ -252,9 +255,18 @@ test('expiring link picker enforces the installation maximum and renders local v
 
   try {
     const opened = await openConfirmation(recipientContext, rawUrl, `External expiry ${suffix}`);
+    const failedResources: string[] = [];
+    opened.page.on('response', (response) => {
+      if (response.status() === 404) failedResources.push(new URL(response.url()).pathname);
+    });
+    await expect.soft(opened.page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg');
+    await expect.soft(opened.page.getByRole('button', { name: 'I understand. Open artifact' })).toBeVisible();
     await opened.page.getByRole('button', { name: /open artifact/iu }).click();
     const localTime = opened.page.locator('[data-external-share-local-time="date-time"]');
     await expect(localTime).toBeVisible();
+    await expect(opened.page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg');
+    expect((await opened.page.request.get('/favicon.svg')).status()).toBe(200);
+    expect(failedResources).toEqual([]);
     const expectedLocalTime = await localTime.evaluate((time: HTMLTimeElement) =>
       new Intl.DateTimeFormat(undefined, {
         dateStyle: 'medium',
@@ -476,6 +488,22 @@ test('external HTML, image, and PDF viewers preserve their format-specific isola
     expect(csp).toContain('sandbox allow-scripts');
     expect(csp).not.toContain('allow-same-origin');
     expect(csp).toContain("connect-src 'none'");
+    expect(csp).toContain("form-action 'none'");
+    expect(csp).toContain(`frame-ancestors ${baseUrl}`);
+    expect(await response.headerValue('x-frame-options')).toBe('DENY');
+    const viewerUrl = opened.page.url();
+    const submitted: string[] = [];
+    opened.page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url() === previewUrl) {
+        submitted.push(request.url());
+      }
+    });
+    const contents = opened.page.frameLocator('iframe[title="Artifact preview"]');
+    await contents.getByRole('button', { name: 'Send form' }).click();
+    await contents.getByRole('link', { name: 'Run local link' }).click();
+    await expect(contents.locator('#external-html-ready')).toHaveText('External HTML ready');
+    await expect(opened.page).toHaveURL(viewerUrl);
+    expect(submitted).toEqual([]);
   } finally {
     await htmlContext.close();
   }

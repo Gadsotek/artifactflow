@@ -100,9 +100,10 @@ or update plus upload scope before decoding/processor work. ArtifactFlow never
 fetches a client-supplied URL or filesystem path.
 
 MCP share creation requires `mcp:share`, exact scope, ownership, live edit
-authority, and the workspace's editor-sharing setting. It grants no inventory,
-revoke, or access-management authority. The once-returned URL is a bearer
-secret and must not enter artifacts, prompts, traces, or logs.
+authority, and the workspace's editor-sharing setting. Inventory and revocation
+require the same scope, ownership, and edit authority. Inventory excludes link
+URLs and credentials. Keep the once-returned bearer URL out of artifacts,
+prompts, traces, and logs.
 
 Archive and restoration require `mcp:archive`, ownership, live edit authority,
 and explicit confirmation. Permanent deletion requires `mcp:delete` and a
