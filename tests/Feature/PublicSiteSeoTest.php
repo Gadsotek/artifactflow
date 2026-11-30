@@ -773,7 +773,7 @@ final class PublicSiteSeoTest extends TestCase
         $mcpPage = file_get_contents(base_path('site/mcp/index.html'));
 
         $this->assertIsString($mcpPage);
-        $this->assertStringContainsString('Twenty tools cover discovery, governed reads, and versioned changes.', $mcpPage);
+        $this->assertStringContainsString('Twenty-one core tools cover discovery, governed reads, and versioned changes.', $mcpPage);
         foreach (['create_xlsx', 'create_docx', 'replace_xlsx', 'replace_docx'] as $tool) {
             $this->assertStringContainsString("<code>{$tool}</code>", $mcpPage);
         }

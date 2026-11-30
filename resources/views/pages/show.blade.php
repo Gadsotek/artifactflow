@@ -95,6 +95,12 @@
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.5M4 4v4.5h4.5M12 7v5l3 2"/></svg>
                     <span>Versions</span>
                 </button>
+                @if ($canEdit && $page->status !== PageStatus::Archived)
+                    <a href="{{ route('pages.relations.create', ['source_page_uid' => $page->uid]) }}">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.6-5.6L12 6m2 5a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.6 5.6L12 18"/></svg>
+                        <span>Add relationship</span>
+                    </a>
+                @endif
                 <details class="af-more-tools">
                     <summary>More</summary>
                     <div>
@@ -187,6 +193,17 @@
                     <p class="mb-6 max-w-3xl text-sm leading-6 text-zinc-600 dark:text-zinc-400">{{ $page->description }}</p>
                 @endif
 
+                @if ($pageSuccessor !== null)
+                    <div class="mb-6 border-l-4 border-orange-500 px-4 py-3 text-sm">
+                        Replaced by <a class="font-semibold underline" href="{{ route('pages.show', $pageSuccessor) }}">{{ $pageSuccessor->title }}</a>.
+                    </div>
+                @endif
+                @if ($page->is_hub)
+                    <p class="mb-3 text-sm font-semibold">{{ ucfirst($page->hub_scope->value) }} hub</p>
+                @endif
+                @if ($pageRelations !== [])
+                    @include('pages.partials.relations')
+                @endif
                 @if ($page->status === PageStatus::Deprecated)
                     <div class="mb-6 border-l-4 border-orange-500 bg-orange-50 px-4 py-3 text-sm text-orange-950 dark:bg-orange-950 dark:text-orange-100">
                         <p class="font-semibold">This page is deprecated.</p>

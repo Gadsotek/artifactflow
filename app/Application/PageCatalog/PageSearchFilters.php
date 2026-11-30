@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Application\PageCatalog;
 
+use App\Domain\PageCatalog\PageRelationState;
+
 use App\Domain\PageCatalog\PageStatus;
 use App\Domain\PageCatalog\PageType;
 use App\Domain\Provenance\ProvenanceSearchScope;
+use Carbon\CarbonImmutable;
 
 final readonly class PageSearchFilters
 {
@@ -19,6 +22,8 @@ final readonly class PageSearchFilters
      * @param list<string> $aiProviders
      * @param list<string> $aiModelIds
      * @param list<PageType> $excludedTypes
+     * @param list<string> $tagNames
+     * @param list<string> $preferredTagNames
      */
     public function __construct(
         public ?string $query,
@@ -34,6 +39,16 @@ final readonly class PageSearchFilters
         public ?string $aiModelQuery = null,
         public ProvenanceSearchScope $provenanceScope = ProvenanceSearchScope::AnyVersion,
         public array $excludedTypes = [],
+        public bool $includeDescendants = false,
+        public ?CarbonImmutable $documentDateFrom = null,
+        public ?CarbonImmutable $documentDateTo = null,
+        public bool $documentDateAscending = false,
+        public ?string $categoryName = null,
+        public array $tagNames = [],
+        public bool $matchAllTags = false,
+        public array $preferredTagNames = [],
+        public bool $includeSuperseded = true,
+        public ?PageRelationState $relationState = null,
     ) {
     }
 

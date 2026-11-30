@@ -14,6 +14,7 @@ final readonly class McpCategoryView implements McpWirePayload
         public McpUntrustedText $slug,
         public string $workspaceUid,
         public ?McpUntrustedText $workspaceName = null,
+        public ?int $pageCount = null,
     ) {
     }
 
@@ -31,6 +32,9 @@ final readonly class McpCategoryView implements McpWirePayload
 
         if ($this->workspaceName !== null) {
             $payload['workspace_name'] = $this->workspaceName->toWire();
+        }
+        if ($this->pageCount !== null) {
+            $payload['page_count'] = $this->pageCount;
         }
 
         return $payload;

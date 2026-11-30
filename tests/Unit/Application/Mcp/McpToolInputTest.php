@@ -216,11 +216,12 @@ final class McpToolInputTest extends TestCase
 
     public function test_search_maps_supported_enums_and_normalized_lists(): void
     {
+        $tagUid = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
         $input = McpSearchInput::fromArguments(McpToolArguments::fromValue([
             'query' => ' runbook ',
             'type' => PageType::Markdown->value,
             'status' => PageStatus::Approved->value,
-            'tag_uids' => [' 01TAG ', '', '01TAG'],
+            'tag_uids' => [$tagUid, strtolower($tagUid)],
             'provenance_scope' => ProvenanceSearchScope::CurrentVersion->value,
             'include_archived' => true,
             'include_snippet' => true,
@@ -230,7 +231,7 @@ final class McpToolInputTest extends TestCase
         $this->assertSame('runbook', $input->query);
         $this->assertSame(PageType::Markdown, $input->type);
         $this->assertSame(PageStatus::Approved, $input->status);
-        $this->assertSame(['01TAG'], $input->tagUids);
+        $this->assertSame([strtolower($tagUid)], $input->tagUids);
         $this->assertSame(ProvenanceSearchScope::CurrentVersion, $input->provenanceScope);
         $this->assertTrue($input->includeArchived);
         $this->assertTrue($input->includeSnippet);

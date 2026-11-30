@@ -15,13 +15,14 @@ use App\Application\Provenance\ExternalOriginReferenceView as SourceExternalOrig
 use App\Application\Provenance\PageVersionProvenanceView;
 use App\Application\Provenance\ProducerAssertionView;
 use App\Application\Provenance\ProducerClaimExtension;
+use App\Application\Provenance\VersionGrounding;
 use App\Application\Provenance\VersionIngestView;
 use App\Application\Provenance\VersionOriginView;
 use LogicException;
 
 final readonly class McpProvenancePayload
 {
-    public function make(PageVersionProvenanceView $view): McpProvenanceView
+    public function make(PageVersionProvenanceView $view, ?VersionGrounding $grounding = null): McpProvenanceView
     {
         /** @var array<string, McpProducerView> $definitions */
         $definitions = [];
@@ -61,6 +62,7 @@ final readonly class McpProvenancePayload
             pageOriginProducerUids: $pageOriginProducerUids,
             directVersionProducerUids: $directVersionProducerUids,
             effectiveContentOrigin: $effectiveContentOrigin,
+            grounding: $grounding,
         );
     }
 

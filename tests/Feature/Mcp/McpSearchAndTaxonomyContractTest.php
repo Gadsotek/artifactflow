@@ -16,6 +16,7 @@ use App\Models\WorkspaceMembership;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 final class McpSearchAndTaxonomyContractTest extends McpTestCase
 {
@@ -60,18 +61,15 @@ final class McpSearchAndTaxonomyContractTest extends McpTestCase
         $this->assertSame('invalid_request', $this->toolErrorPayload($this->callTool($searchOnlyToken, 'search', [
             'tag_uids' => ['ok', 123],
         ]))['type']);
-        $this->successfulToolPayload($this->callTool($searchOnlyToken, 'search', [
+        $this->assertSame('invalid_request', $this->toolErrorPayload($this->callTool($searchOnlyToken, 'search', [
             'tag_uids' => ['not-a-ulid'],
-        ]));
-        $this->successfulToolPayload($this->callTool($searchOnlyToken, 'search', [
-            'tag_uids' => [...array_fill(0, 21, $workspace->uid), '', '   '],
-        ]));
-        $this->successfulToolPayload($this->callTool($searchOnlyToken, 'search', [
-            'tag_uids' => array_map(
-                static fn (int $index): string => 'tag-' . $index,
-                range(1, 21),
-            ),
-        ]));
+        ]))['type']);
+        $this->assertSame('invalid_request', $this->toolErrorPayload($this->callTool($searchOnlyToken, 'search', [
+            'tag_uids' => array_fill(0, 51, $workspace->uid),
+        ]))['type']);
+        $this->assertSame('invalid_request', $this->toolErrorPayload($this->callTool($searchOnlyToken, 'search', [
+            'prefer_tags' => [str_repeat('A', 81)],
+        ]))['type']);
         $this->assertSame('invalid_request', $this->toolErrorPayload($this->callTool($searchOnlyToken, 'search', [
             'query' => ['structured'],
         ]))['type']);
@@ -80,6 +78,61 @@ final class McpSearchAndTaxonomyContractTest extends McpTestCase
         ]))['type']);
         $this->assertSame('invalid_request', $this->toolErrorPayload($this->callTool($searchOnlyToken, 'search', [
             'status' => 'unsupported',
+        ]))['type']);
+    }
+
+    public function test_unknown_and_invisible_tag_uids_have_the_same_search_error(): void
+    {
+        Storage::fake('artifacts');
+        $owner = $this->createUser('Private tag owner', 'private-tag-owner@example.test');
+        $agent = $this->createServiceAccount('Scoped tag reader', 'scoped-tag-reader@example.test');
+        $workspace = app(CreateSharedWorkspace::class)->handle($owner, 'Private taxonomy');
+        $page = $this->createPageWithApprovedStatus($owner, $workspace, 'Private page', '# Private', tagNames: ['private vocabulary']);
+        $token = $this->issueToken($agent, ['mcp:search'])->plainTextToken;
+
+        foreach ([(string) Str::ulid(), $page->tags()->sole()->uid] as $uid) {
+            $this->assertSame([
+                'type' => 'invalid_request',
+                'message' => 'Argument [tag_uids] includes an unknown or inaccessible tag.',
+            ], $this->toolErrorPayload($this->callTool($token, 'search', ['tag_uids' => [$uid]])));
+        }
+    }
+
+    public function test_tag_writes_do_not_reuse_tags_from_private_pages(): void
+    {
+        Storage::fake('artifacts');
+
+        $owner = $this->createUser('Tag owner', 'tag-owner@example.test');
+        $agent = $this->createServiceAccount('Tag editor', 'tag-editor@example.test');
+        $create = app(CreateSharedWorkspace::class);
+        $private = $create->handle($owner, 'Private tags');
+        $shared = $create->handle($owner, 'Shared tags');
+        $this->addMember($shared, $agent, WorkspaceRole::Editor);
+        $secret = $this->createPageWithApprovedStatus($owner, $private, 'Private tags', '# Private', tagNames: ['private-project', 'private-checklist']);
+        $page = $this->createPageWithApprovedStatus($owner, $shared, 'Shared page', '# Shared');
+        $token = $this->issueToken($agent, ['mcp:organize', 'mcp:search'], workspaceUids: [$shared->uid])->plainTextToken;
+        $input = ['workspace_uid' => $shared->uid, 'name' => 'private project'];
+        $tag = $this->successfulToolPayload($this->callTool($token, 'create_tag', $input));
+        $retry = $this->successfulToolPayload($this->callTool($token, 'create_tag', $input));
+        $this->assertSame($tag['uid'], $retry['uid']);
+        $this->assertNotSame($secret->tags()->where('slug', 'private-project')->sole()->uid, $tag['uid']);
+        $this->assertSame('private project', $this->payloadArray($tag, 'name')['data']);
+
+        $this->successfulToolPayload($this->callTool($token, 'organize', [
+            'page_uid' => $page->uid,
+            'expected_metadata_revision' => $page->metadata_revision,
+            'tags' => ['private project', 'private checklist'],
+        ]));
+        $taxonomy = $this->successfulToolPayload($this->callTool($token, 'list_taxonomy'));
+        $this->assertContains($tag['uid'], array_column($this->payloadList($taxonomy, 'tags'), 'uid'));
+        $this->assertSame(['private checklist', 'private project'], $page->tags()->orderBy('name')->pluck('name')->all());
+        $secretTags = $secret->tags()->pluck('tags.uid')->all();
+        foreach ($page->tags()->pluck('tags.uid') as $tagUid) {
+            $this->assertNotContains($tagUid, $secretTags);
+        }
+
+        $this->assertSame('invalid_request', $this->toolErrorPayload($this->callTool($token, 'create_tag', [
+            'workspace_uid' => $shared->uid, 'name' => 'zz/slash retest',
         ]))['type']);
     }
 
@@ -137,6 +190,29 @@ final class McpSearchAndTaxonomyContractTest extends McpTestCase
         $this->assertSame('shared-taxonomy', $this->payloadString($tagSlug, 'data'));
         $this->assertStringNotContainsString('Beta Secrets', $taxonomyJson);
         $this->assertStringNotContainsString('beta-secret-tag', $taxonomyJson);
+        $first = $this->successfulToolPayload($this->callTool($token, 'list_taxonomy', [
+            'limit' => 1, 'untrusted_format' => 'declared',
+        ]));
+        $this->assertSame(2, $first['total_count']);
+        $this->assertSame('alpha-runbooks', data_get($first, 'categories.0.slug'));
+        $this->assertSame(1, data_get($first, 'categories.0.page_count'));
+        $fields = data_get($first, 'untrusted.fields');
+        $this->assertIsArray($fields);
+        $this->assertContains('categories[].slug', $fields);
+        $second = $this->successfulToolPayload($this->callTool($token, 'list_taxonomy', [
+            'limit' => 1, 'cursor' => $first['next_cursor'], 'untrusted_format' => 'declared',
+        ]));
+        $this->assertSame([], $second['categories']);
+        $this->assertSame('shared-taxonomy', data_get($second, 'tags.0.slug'));
+        $this->assertSame(1, data_get($second, 'tags.0.page_count'));
+        $this->assertNull($second['next_cursor']);
+        $onlyTags = $this->successfulToolPayload($this->callTool($token, 'list_taxonomy', [
+            'kind' => 'tags', 'limit' => 1, 'untrusted_format' => 'declared',
+        ]));
+        $this->assertSame(1, $onlyTags['total_count']);
+        $this->assertSame([], $onlyTags['categories']);
+        $this->assertSame('shared-taxonomy', data_get($onlyTags, 'tags.0.slug'));
+        $this->assertNull($onlyTags['next_cursor']);
         $this->assertSame('insufficient_scope', $this->toolErrorPayload(
             $this->callTool($readOnlyToken, 'list_taxonomy'),
         )['type']);
@@ -150,6 +226,16 @@ final class McpSearchAndTaxonomyContractTest extends McpTestCase
             'tag_uids' => [$tag->uid],
         ])), 'results');
         $this->assertSame([$alphaPage->uid], array_column($results, 'uid'));
+
+        $byName = $this->successfulToolPayload($this->callTool($token, 'search', [
+            'category' => 'ALPHA RUNBOOKS', 'tags' => ['SHARED-TAXONOMY', 'beta-secret-tag'],
+        ]));
+        $this->assertSame([$alphaPage->uid], array_column($this->payloadList($byName, 'results'), 'uid'));
+
+        $allTags = $this->successfulToolPayload($this->callTool($token, 'search', [
+            'tags' => ['shared-taxonomy', 'beta-secret-tag'], 'tag_match' => 'all',
+        ]));
+        $this->assertSame(0, $allTags['total_count']);
     }
 
     public function test_mcp_can_create_taxonomy_with_a_page_or_as_standalone_records(): void
@@ -195,6 +281,22 @@ final class McpSearchAndTaxonomyContractTest extends McpTestCase
         $this->assertSame('Architecture Decisions', $this->payloadString($categoryName, 'data'));
         $this->assertSame('architecture-decisions', $this->payloadString($categorySlug, 'data'));
         $this->assertSame($workspace->uid, $categoryPayload['workspace_uid']);
+
+        $sameCategory = $this->successfulToolPayload($this->callTool($token, 'create_category', [
+            'workspace_uid' => $workspace->uid,
+            'name' => 'Architecture Decisions',
+        ]));
+        $this->assertSame($categoryPayload['uid'], $sameCategory['uid']);
+
+        $secondPage = $this->successfulToolPayload($this->callTool($token, 'create', [
+            'workspace_uid' => $workspace->uid,
+            'type' => PageType::Markdown->value,
+            'title' => 'Second taxonomy page',
+            'content' => '# Second taxonomy page',
+            'change_summary' => 'Reuse the existing category.',
+            'category_name' => 'Generated Runbooks',
+        ]));
+        $this->assertSame($createdPage->category_uid, Page::query()->whereKey($this->payloadString($secondPage, 'uid'))->sole()->category_uid);
 
         $tagPayload = $this->successfulToolPayload($this->callTool($token, 'create_tag', [
             'workspace_uid' => $workspace->uid,

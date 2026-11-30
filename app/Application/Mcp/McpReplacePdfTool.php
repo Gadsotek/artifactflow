@@ -72,6 +72,7 @@ final readonly class McpReplacePdfTool
                 versionUid: $version->uid,
                 currentVersionUid: $version->uid,
                 storedProvenance: $this->storedProvenance->forVersion($version),
+                format: $input->untrustedFormat,
                 pdf: $pdf,
             ));
         });

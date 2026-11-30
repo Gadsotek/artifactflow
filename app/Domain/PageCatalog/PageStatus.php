@@ -13,7 +13,7 @@ enum PageStatus: string
 
     public function canStartNewPage(): bool
     {
-        return $this === self::Draft || $this === self::Approved;
+        return $this === self::Draft || $this === self::Approved || $this === self::Deprecated;
     }
 
     public function returnsToDraftAfterContentChange(): bool

@@ -22,7 +22,7 @@ final readonly class DeprecatePage
     /**
      * @throws AuthorizationException
      */
-    public function handle(User $actor, DeprecatePageCommand $command): Page
+    public function handle(User $actor, DeprecatePageCommand $command, bool $allowDraft = false): Page
     {
         $page = PageFinder::requireByUid($command->pageUid);
 
@@ -32,8 +32,8 @@ final readonly class DeprecatePage
             }
         };
 
-        $ensureTransitionAllowed = static function (Page $page): void {
-            if ($page->status !== PageStatus::Approved) {
+        $ensureTransitionAllowed = static function (Page $page) use ($allowDraft): void {
+            if ($page->status !== PageStatus::Approved && !($allowDraft && $page->status === PageStatus::Draft)) {
                 throw new InvalidPageStatusTransition('Only approved pages can be deprecated.');
             }
         };

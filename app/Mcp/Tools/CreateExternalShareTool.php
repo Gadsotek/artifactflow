@@ -45,6 +45,7 @@ final class CreateExternalShareTool extends ArtifactFlowTool
                 ->required(),
             'expires_at' => $schema->string()
                 ->description('Required only for expires_at mode. ISO 8601 timestamp with an explicit time-zone offset.'),
+            'version_uid' => $schema->string()->description('Pin a retained version of this page. Omit to follow the latest version.'),
         ];
     }
 

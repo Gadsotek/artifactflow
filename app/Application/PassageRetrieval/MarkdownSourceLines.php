@@ -40,13 +40,18 @@ final class MarkdownSourceLines implements MarkdownInputInterface
         $prefixWork = 0;
         $length = strlen($this->source);
         for ($offset = 0; $offset < $length; $offset = $next) {
+            if (!$this->collector->advance()) {
+                $this->truncated = true;
+
+                return;
+            }
             $end = $offset + strcspn($this->source, "\r\n", $offset);
             $next = $end + (($this->source[$end] ?? '') === "\r" && ($this->source[$end + 1] ?? '') === "\n" ? 2 : 1);
             $line = substr($this->source, $offset, $end - $offset);
             // Count indentation and possible container prefixes before a line
             // can create nested list or blockquote nodes in the parser.
             $prefixWork += 1 + min(PassageCollector::MAX_DEPTH, strspn($line, " \t>+-*.0123456789)"));
-            if ($number >= self::MAX_LINES || $prefixWork > self::MAX_BLOCK_PREFIX_WORK || !$this->collector->advance()) {
+            if ($number >= self::MAX_LINES || $prefixWork > self::MAX_BLOCK_PREFIX_WORK) {
                 $this->truncated = true;
                 $this->collector->markLimited();
 

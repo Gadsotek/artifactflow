@@ -207,10 +207,10 @@ test('saved HTML artifact executes only inside the controller-served sandbox @ar
 
   const editorForm = page.locator('[data-content-editor]');
   await expect(editorForm).toHaveAttribute('data-editor-ready', 'true');
+  await expect(editorForm).toHaveAttribute('data-create-page-mode-ready', 'true');
 
   await page.locator('select[name="type"]').selectOption('html_artifact');
   await page.locator('select[name="mode"]').selectOption('html_paste');
-  await page.locator('input[name="title"]').fill(title);
 
   // Wait for the async CodeMirror language switch to fully settle before typing,
   // otherwise the trailing setValue() can clobber the inserted content on slow runs.
@@ -220,7 +220,7 @@ test('saved HTML artifact executes only inside the controller-served sandbox @ar
   const sourceEditor = page.locator('[data-source-editor-mount] .cm-content');
   await expect(sourceEditor).toBeVisible();
   await sourceEditor.click();
-  await page.keyboard.press('ControlOrMeta+A');
+  await expect(sourceEditor).toBeFocused();
   await page.keyboard.insertText(`<!doctype html>
 <html>
   <head>
@@ -593,6 +593,10 @@ test('saved HTML artifact executes only inside the controller-served sandbox @ar
     /saved-preview-navigation-check/u,
   );
 
+  const titleInput = page.locator('input[name="title"]');
+  await titleInput.fill(title);
+  await expect(titleInput).toHaveValue(title);
+
   const previewResponsePromise = page.waitForResponse(
     (response) =>
       response.request().resourceType() === 'document' &&
@@ -601,9 +605,8 @@ test('saved HTML artifact executes only inside the controller-served sandbox @ar
 
   await page.getByRole('button', { name: 'Save page' }).click();
 
-  // The save posts via fetch and rebuilds the document; the preview then loads
-  // a signed URL cross-origin and runs the artifact. Both steps are far slower
-  // on CI than the 5s default expect timeout, so wait for them explicitly.
+  // Native form submission redirects to the saved page, which loads the
+  // signed preview on the artifact origin.
   await expect(page).toHaveURL(/\/pages\/[0-9a-hjkmnp-tv-z]{26}$/u, { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 20_000 });
 

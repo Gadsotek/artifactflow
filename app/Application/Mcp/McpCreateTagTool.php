@@ -36,6 +36,7 @@ final readonly class McpCreateTagTool
                     slug: new McpUntrustedText($tag->slug),
                 ),
                 authorityWorkspaceUid: $workspaceUid,
+                format: $input->untrustedFormat,
             ));
         }, authorizationResource: McpNotFoundResource::Workspace);
     }

@@ -19,15 +19,20 @@ final readonly class McpHierarchyView implements McpWirePayload
     ) {
     }
 
+    public function isEmpty(): bool
+    {
+        return $this->parent === null && $this->ancestors === [] && $this->visibleChildCount === 0;
+    }
+
     /**
      * @return array<string, mixed>
      */
-    public function toWire(): array
+    public function toWire(bool $includeNotice = true): array
     {
         return [
-            'parent' => $this->parent?->toWire(),
+            'parent' => $this->parent?->toWire($includeNotice),
             'ancestors' => array_map(
-                static fn (McpPageReferenceView $ancestor): array => $ancestor->toWire(),
+                static fn (McpPageReferenceView $ancestor): array => $ancestor->toWire($includeNotice),
                 $this->ancestors,
             ),
             'visible_depth' => $this->visibleDepth,

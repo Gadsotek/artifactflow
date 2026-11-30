@@ -27,12 +27,16 @@ final class OfficeArtifactToolSchemaTest extends TestCase
                 'xlsx_base64',
                 'change_summary',
                 'description',
+                'document_date',
                 'status',
                 'category_uid',
                 'category_name',
                 'parent_page_uid',
                 'tags',
                 'provenance',
+                'include_related',
+                'relations',
+                'untrusted_format',
             ],
             array_keys($xlsx['properties']),
         );
@@ -40,9 +44,10 @@ final class OfficeArtifactToolSchemaTest extends TestCase
             ['workspace_uid', 'title', 'xlsx_base64', 'change_summary'],
             $xlsx['required'],
         );
-        $this->assertSame(['draft', 'approved', 'deprecated', 'archived'], data_get($xlsx, 'properties.status.enum'));
+        $this->assertSame(['draft', 'approved', 'deprecated'], data_get($xlsx, 'properties.status.enum'));
         $this->assertSame('string', data_get($xlsx, 'properties.tags.items.type'));
         $this->assertSame('object', data_get($xlsx, 'properties.provenance.type'));
+        $this->assertSame('date', data_get($xlsx, 'properties.document_date.format'));
 
         $this->assertSame(
             [
@@ -51,12 +56,16 @@ final class OfficeArtifactToolSchemaTest extends TestCase
                 'docx_base64',
                 'change_summary',
                 'description',
+                'document_date',
                 'status',
                 'category_uid',
                 'category_name',
                 'parent_page_uid',
                 'tags',
                 'provenance',
+                'include_related',
+                'relations',
+                'untrusted_format',
             ],
             array_keys($docx['properties']),
         );
@@ -66,6 +75,7 @@ final class OfficeArtifactToolSchemaTest extends TestCase
         );
         $this->assertSame('string', data_get($docx, 'properties.docx_base64.type'));
         $this->assertSame('object', data_get($docx, 'properties.provenance.type'));
+        $this->assertSame('date', data_get($docx, 'properties.document_date.format'));
     }
 
     public function test_office_replacement_tools_require_version_concurrency_and_upload_bytes(): void
@@ -74,7 +84,7 @@ final class OfficeArtifactToolSchemaTest extends TestCase
         $docx = $this->serializedSchema(app(ReplaceDocxTool::class));
 
         $this->assertSame(
-            ['page_uid', 'base_version_uid', 'xlsx_base64', 'change_summary', 'provenance'],
+            ['page_uid', 'base_version_uid', 'xlsx_base64', 'change_summary', 'provenance', 'untrusted_format'],
             array_keys($xlsx['properties']),
         );
         $this->assertSame(
@@ -82,7 +92,7 @@ final class OfficeArtifactToolSchemaTest extends TestCase
             $xlsx['required'],
         );
         $this->assertSame(
-            ['page_uid', 'base_version_uid', 'docx_base64', 'change_summary', 'provenance'],
+            ['page_uid', 'base_version_uid', 'docx_base64', 'change_summary', 'provenance', 'untrusted_format'],
             array_keys($docx['properties']),
         );
         $this->assertSame(

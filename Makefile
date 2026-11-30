@@ -840,6 +840,9 @@ doctor:
 install:
 	docker compose exec app php artisan artifactflow:install $(INSTALL_ARGS)
 
+composer:
+	docker compose exec app composer install
+
 gitleaks:
 	gitleaks git --no-banner --redact -c .gitleaks.toml .
 

@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('revert')]
-#[Description('Restore the previous page version when base_version_uid matches the current version.')]
+#[Description('Restore a retained page version when base_version_uid matches the current version. Omit version_uid to restore the previous version.')]
 final class RevertTool extends ArtifactFlowTool
 {
     public function __construct(
@@ -39,9 +39,11 @@ final class RevertTool extends ArtifactFlowTool
             'base_version_uid' => $schema->string()
                 ->description('Must match the current version UID.')
                 ->required(),
+            'version_uid' => $schema->string()->description('Retained version UID to restore, as returned by list_versions.'),
             'change_summary' => $schema->string()
                 ->description('Required concise reason for reverting this version, up to 255 characters.')
                 ->required(),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
         ];
     }
 

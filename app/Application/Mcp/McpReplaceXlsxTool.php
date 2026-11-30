@@ -66,6 +66,7 @@ final readonly class McpReplaceXlsxTool
                 versionUid: $version->uid,
                 currentVersionUid: $version->uid,
                 storedProvenance: $this->storedProvenance->forVersion($version),
+                format: $input->untrustedFormat,
                 xlsx: $xlsx,
             ));
         });

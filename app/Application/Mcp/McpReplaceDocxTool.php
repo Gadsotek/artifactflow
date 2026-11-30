@@ -59,6 +59,7 @@ final readonly class McpReplaceDocxTool
                 versionUid: $version->uid,
                 currentVersionUid: $version->uid,
                 storedProvenance: $this->storedProvenance->forVersion($version),
+                format: $input->untrustedFormat,
                 docx: $docx,
             ));
         });

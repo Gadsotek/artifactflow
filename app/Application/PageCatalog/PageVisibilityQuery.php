@@ -10,13 +10,16 @@ use App\Domain\Identity\WorkspaceRole;
 use App\Domain\PageCatalog\PageAccessMode;
 use App\Domain\PageCatalog\PageAccessSubjectType;
 use App\Models\Page;
+use App\Models\PageAccessGrant;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 
 /**
- * Coarse SQL visibility shared by page search and taxonomy discovery. Exact
- * PageAccess::canView checks must still post-filter the result because grant
- * lowering and membership-removal rules cannot be represented safely here.
+ * Set-based counterpart to PageAccess::canView for visible rows and totals.
+ * Effective workspace memberships are resolved once under the current token
+ * scope. A view grant needs any valid role, so its role ceiling affects edit
+ * authority but cannot turn a valid view grant into a denial.
  */
 final readonly class PageVisibilityQuery
 {
@@ -36,41 +39,52 @@ final readonly class PageVisibilityQuery
         $scopeUids = $this->mcpAuthority->workspaceScopeUids();
 
         if ($scopeUids !== null) {
-            $query->whereIn('workspace_uid', $scopeUids);
+            $query->whereIn('pages.workspace_uid', $scopeUids);
         }
 
-        $query->where(function (Builder $query) use ($actor, $workspaceUids, $adminWorkspaceUids): void {
-            $query->where('owner_user_uid', $actor->uid);
-
+        $directGrantPageUids = $this->directGrantPageUids($actor);
+        $query->where(static function (Builder $query) use ($actor, $workspaceUids, $adminWorkspaceUids, $directGrantPageUids): void {
             if ($workspaceUids !== []) {
-                $query->orWhere(function (Builder $query) use ($workspaceUids): void {
-                    $query->where('access_mode', PageAccessMode::Inherited)
-                        ->whereIn('workspace_uid', $workspaceUids);
+                $query->where(static function (Builder $memberPages) use ($workspaceUids, $actor): void {
+                    $memberPages->whereIn('pages.workspace_uid', $workspaceUids)
+                        ->where(static function (Builder $readable) use ($actor): void {
+                            $readable->where('pages.access_mode', PageAccessMode::Inherited)
+                                ->orWhere('pages.owner_user_uid', $actor->uid);
+                        });
                 });
             }
 
             if ($adminWorkspaceUids !== []) {
-                $query->orWhereIn('workspace_uid', $adminWorkspaceUids);
+                $query->orWhereIn('pages.workspace_uid', $adminWorkspaceUids);
             }
 
-            $query->orWhereHas('accessGrants', function (Builder $query) use ($actor, $workspaceUids): void {
-                $query->where(function (Builder $query) use ($actor, $workspaceUids): void {
-                    $query->where(function (Builder $query) use ($actor): void {
-                        $query->where('subject_type', PageAccessSubjectType::User)
-                            ->where('subject_uid', $actor->uid);
-                    });
-
-                    if ($workspaceUids !== []) {
-                        $query->orWhere(function (Builder $query) use ($workspaceUids): void {
-                            $query->where('subject_type', PageAccessSubjectType::Workspace)
-                                ->whereIn('subject_uid', $workspaceUids);
-                        });
-                    }
-                });
-            });
+            $query->orWhereIn('pages.uid', $directGrantPageUids);
+            if ($workspaceUids !== []) {
+                $workspaceGrantPageUids = PageAccessGrant::query()->select('page_uid')
+                    ->where('subject_type', PageAccessSubjectType::Workspace)
+                    ->whereIn('subject_uid', $workspaceUids);
+                $query->orWhereIn('pages.uid', $workspaceGrantPageUids);
+            }
         });
 
         return new PageVisibilityScope($workspaceUids);
+    }
+
+    /** @return Builder<PageAccessGrant> */
+    private function directGrantPageUids(User $actor): Builder
+    {
+        // Join the grant's current workspace inside this subquery so PostgreSQL
+        // can resolve the caller's grant set once for the outer catalog scan.
+        return PageAccessGrant::query()->select('page_access_grants.page_uid')
+            ->where('page_access_grants.subject_type', PageAccessSubjectType::User)
+            ->where('page_access_grants.subject_uid', $actor->uid)
+            ->join('pages as granted_pages', 'granted_pages.uid', '=', 'page_access_grants.page_uid')
+            ->leftJoin('workspace_membership_removals as removals', static function (JoinClause $join): void {
+                $join->on('removals.workspace_uid', '=', 'granted_pages.workspace_uid')
+                    ->on('removals.user_uid', '=', 'page_access_grants.subject_uid')
+                    ->on('removals.removed_at', '>=', 'page_access_grants.created_at');
+            })
+            ->whereNull('removals.uid');
     }
 
     /**
@@ -78,8 +92,7 @@ final readonly class PageVisibilityQuery
      */
     private function workspaceUidsFor(User $actor): array
     {
-        $workspaceUids = $this->memberships->workspaceUidsFor($actor->uid);
-        $effectiveMemberships = $this->memberships->resolveMany($actor->uid, $workspaceUids);
+        $effectiveMemberships = $this->memberships->effectiveWorkspacesFor($actor->uid);
         $adminWorkspaceUids = [];
 
         foreach ($effectiveMemberships as $workspaceUid => $membership) {
@@ -89,8 +102,8 @@ final readonly class PageVisibilityQuery
         }
 
         return [
-            $this->mcpAuthority->filterWorkspaceUids($workspaceUids),
-            $this->mcpAuthority->filterWorkspaceUids(array_values(array_unique($adminWorkspaceUids))),
+            $this->mcpAuthority->filterWorkspaceUids(array_keys($effectiveMemberships)),
+            $this->mcpAuthority->filterWorkspaceUids($adminWorkspaceUids),
         ];
     }
 }

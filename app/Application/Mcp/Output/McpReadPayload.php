@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Mcp\Output;
 
+use App\Application\Mcp\McpUntrustedFormat;
 use App\Application\Mcp\McpWirePayload;
 
 final readonly class McpReadPayload implements McpWirePayload
@@ -21,6 +22,10 @@ final readonly class McpReadPayload implements McpWirePayload
         public ?McpXlsxFactsView $xlsx = null,
         public ?McpXlsxSelectionView $xlsxSelection = null,
         public ?McpDocxFactsView $docx = null,
+        private McpUntrustedFormat $format = McpUntrustedFormat::Wrapped,
+        public ?McpXlsxOverview $xlsxOverview = null,
+        public ?McpReadVersionView $selectedVersion = null,
+        public bool $descriptionMissing = false,
     ) {
     }
 
@@ -31,6 +36,16 @@ final readonly class McpReadPayload implements McpWirePayload
     {
         $payload = $this->page->toWire();
         $payload['current_version_uid'] = $this->currentVersionUid;
+        if ($this->selectedVersion !== null) {
+            $payload['version_uid'] = $this->selectedVersion->uid;
+            $payload['version_number'] = $this->selectedVersion->number;
+            if ($this->selectedVersion->changeSummary !== null) {
+                $payload['version_change_summary'] = $this->selectedVersion->changeSummary->toWire();
+            }
+        }
+        if ($this->descriptionMissing) {
+            $payload['description_missing'] = true;
+        }
 
         if ($this->currentVersionChangeSummary !== null) {
             $payload['current_version_change_summary'] = $this->currentVersionChangeSummary->toWire();
@@ -59,7 +74,7 @@ final readonly class McpReadPayload implements McpWirePayload
         }
 
         if ($this->xlsx !== null) {
-            $payload['xlsx'] = $this->xlsx->toWire();
+            $payload['xlsx'] = $this->xlsx->toWire() + ($this->xlsxOverview === null ? [] : ['sheets' => $this->xlsxOverview->sheets]);
         }
 
         if ($this->xlsxSelection !== null) {
@@ -70,6 +85,18 @@ final readonly class McpReadPayload implements McpWirePayload
             $payload['docx'] = $this->docx->toWire();
         }
 
-        return $payload;
+        return McpDeclaredText::format($payload, $this->format, [
+            'title', 'description', 'tags[]', 'category', 'current_version_change_summary', 'workspace_path[]',
+            'superseded_by.title', 'relations[].title', 'relations[].note',
+            ...McpGroundingView::declaredFields('provenance'),
+            ...McpProducerView::declaredFields('provenance.producers[]'),
+            'provenance.version_ingest.actor_name', 'provenance.version_ingest.mcp_reported_client_name',
+            'provenance.version_ingest.mcp_reported_client_version',
+            'relations_by_type.supersedes[].title', 'relations_by_type.supersedes[].note',
+            'relations_by_type.complements[].title', 'relations_by_type.complements[].note',
+            'relations_by_type.conflicts_with[].title', 'relations_by_type.conflicts_with[].note',
+            'relations_by_type.derived_from[].title', 'relations_by_type.derived_from[].note',
+            'hierarchy.parent.title', 'hierarchy.ancestors[].title', 'extracted_text', 'xlsx.sheets[].name', 'version_change_summary',
+        ]);
     }
 }

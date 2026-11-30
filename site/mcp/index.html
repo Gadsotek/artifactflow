@@ -170,21 +170,24 @@
           <p class="transcript-note">The second update deliberately reuses the stale base version. ArtifactFlow returns a retryable conflict and the current version UID instead of silently replacing the accepted revision.</p>
         </details></section>
 
-        <section id="tools"><details class="reference-details"><summary>Twenty tools cover discovery, governed reads, and versioned changes.</summary>
+        <section id="tools"><details class="reference-details"><summary>Twenty-one core tools cover discovery, governed reads, and versioned changes.</summary>
 
           <p>PDF, XLSX, and DOCX are default-off. Their tools require explicit operator enablement and isolated processors; DOCX also requires the PDF processor.</p>
           <ul class="detail-list">
-            <li><strong><code>list_workspaces</code></strong>Lists only workspaces reachable within the token's live scope.</li>
+            <li><strong><code>list_workspaces</code></strong>Lists workspaces and their visible <code>parent_workspace_uid</code> within the token's live scope. Pass <code>{"tree": true}</code> to group workspaces under their visible parents.</li>
             <li><strong><code>list_taxonomy</code></strong>Returns searchable global tags and workspace-qualified categories visible through reachable content.</li>
-            <li><strong><code>search</code> and <code>read</code></strong>Find authorized pages and read one page inside an explicit untrusted-data envelope. XLSX content requires an exact visible sheet and canonical uppercase range capped at 1,000 cells; DOCX returns only bounded validated PDF-derived text. Search includes safe XLSX/DOCX facts only with <code>mcp:read</code>; search-only tokens receive catalog metadata without content-derived facts.</li>
+            <li><strong><code>search</code> and <code>read</code></strong>Find authorized pages with <code>limit</code>, <code>total_count</code>, and <code>next_cursor</code>. For inventory, <code>view: "compact"</code> returns UID, title, tags, and original date. Text reads support document text, image descriptions, and bounded samples of visible Excel cells. DOCX returns bounded validated PDF-derived text. Exact XLSX selections require a visible sheet name and a canonical uppercase range capped at 1,000 cells. Search includes safe XLSX/DOCX facts with <code>mcp:read</code>. Clients using search-only tokens receive catalog metadata without content-derived facts.</li>
+            <li><strong><code>search_passages</code></strong>When enabled, finds ranked excerpts from Markdown and static HTML and cites their retained versions. Set <code>max_per_page</code> to change the default of three passages per page.</li>
             <li><strong><code>create</code></strong>Creates Markdown or single-file HTML through the normal page creation handler, including optional category and tag names.</li>
             <li><strong><code>create_image</code>, <code>create_pdf</code>, <code>create_xlsx</code>, and <code>create_docx</code></strong>Create bounded binary artifacts from canonical Base64 only after the page-operation and upload scopes, authorization, and format processor gates pass.</li>
             <li><strong><code>create_category</code> and <code>create_tag</code></strong>Create taxonomy only with live Editor authority in the supplied in-scope workspace.</li>
-            <li><strong><code>organize</code></strong>Revision-safely changes only title, hierarchy, category, and tags through the catalog's normal validation and authorization path.</li>
+            <li><strong><code>organize</code></strong>Uses the page's metadata revision to change its title, hierarchy, category, tags, original document date, or editorial status.</li>
+            <li><strong><code>list_versions</code></strong>Lists retained versions available to an authorized reader. Use a version UID to read or restore it.</li>
             <li><strong><code>update</code>, <code>update_description</code>, and <code>revert</code></strong>Append a version from a fresh base, revise only searchable description metadata, or revert without overwriting history.</li>
             <li><strong><code>replace_image</code>, <code>replace_pdf</code>, <code>replace_xlsx</code>, and <code>replace_docx</code></strong>Append a processed binary version from a fresh base under <code>mcp:update</code> plus <code>mcp:upload</code>; neither Office original nor the DOCX PDF derivative is returned.</li>
             <li><strong><code>create_external_share</code></strong>Creates only the narrow expiring or one-time bearer capability for an owned editable page when live workspace policy permits it.</li>
           </ul>
+          <p>Read and discovery tools support <code>untrusted_format: "declared"</code> for compact plain text with its untrusted fields listed once. The default uses field-level envelopes. Page creation accepts an original <code>document_date</code> in <code>YYYY-MM-DD</code> format.</p>
         </details></section>
 
         <section id="provenance"><details class="reference-details"><summary>Keep the provenance you know. Leave uncertainty visible.</summary>

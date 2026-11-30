@@ -34,6 +34,7 @@ use App\Http\Controllers\PageController;
 use App\Http\Controllers\PageLifecycleController;
 use App\Http\Controllers\PageMetadataController;
 use App\Http\Controllers\PagePresenceController;
+use App\Http\Controllers\PageRelationDeclarationController;
 use App\Http\Controllers\PageVersionController;
 use App\Http\Controllers\PageVersionInspectionController;
 use App\Http\Controllers\PageWorkspaceController;
@@ -317,6 +318,16 @@ Route::middleware(RejectArtifactHostRuntime::class)->group(function (): void {
             ->middleware('throttle:artifactflow-page-writes')
             ->name('demo-content.store');
         Route::get('/pages', [PageController::class, 'index'])->name('pages.index');
+        Route::get('/page-relations/review', [\App\Http\Controllers\PageRelationController::class, 'index'])->name('pages.relations.index');
+        Route::get('/page-relations/new', [PageRelationDeclarationController::class, 'create'])->name('pages.relations.create');
+        Route::post('/page-relations', [PageRelationDeclarationController::class, 'store'])
+            ->middleware('throttle:artifactflow-page-writes')->name('pages.relations.store');
+        Route::post('/page-relations/{relation}/review', [\App\Http\Controllers\PageRelationController::class, 'update'])
+            ->whereUlid('relation')->middleware('throttle:artifactflow-page-writes')->name('pages.relations.update');
+        Route::get('/page-deletion-approvals/{deletionRequest}', [\App\Http\Controllers\McpPageDeletionApprovalController::class, 'show'])
+            ->whereUlid('deletionRequest')->name('pages.deletion-approval.show');
+        Route::post('/page-deletion-approvals/{deletionRequest}', [\App\Http\Controllers\McpPageDeletionApprovalController::class, 'store'])
+            ->whereUlid('deletionRequest')->middleware('throttle:artifactflow-page-writes')->name('pages.deletion-approval.store');
         Route::get('/pages/create', [PageController::class, 'create'])->name('pages.create');
         Route::post('/pages/draft-preview-capabilities', ArtifactDraftPreviewCapabilityController::class)
             ->middleware('throttle:artifactflow-draft-preview-capabilities')

@@ -16,4 +16,9 @@ final readonly class ExternalShareViewContext
         public ExternalShareSession $session,
     ) {
     }
+
+    public function versionUid(): ?string
+    {
+        return $this->share->pinned_version_uid ?? $this->page->current_version_uid;
+    }
 }

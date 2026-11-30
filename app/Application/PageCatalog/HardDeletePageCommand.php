@@ -9,6 +9,7 @@ final readonly class HardDeletePageCommand
     public function __construct(
         public string $pageUid,
         public string $confirmation,
+        public ?string $mcpRequestUid = null,
     ) {
     }
 }

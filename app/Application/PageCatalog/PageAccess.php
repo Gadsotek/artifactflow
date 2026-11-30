@@ -130,10 +130,13 @@ final class PageAccess
 
     public function canShareOwnedPageViaMcp(User $user, Page $page): bool
     {
-        return $this->mcpAuthority->isActive()
-            && $page->owner_user_uid === $user->uid
-            && $this->canEdit($user, $page)
+        return $this->canManageOwnedPageViaMcp($user, $page)
             && $this->workspaceAllowsEditorPageSharing($page->workspace_uid);
+    }
+
+    public function canManageOwnedPageViaMcp(User $user, Page $page): bool
+    {
+        return $this->mcpAuthority->isActive() && $page->owner_user_uid === $user->uid && $this->canEdit($user, $page);
     }
 
     public function canHardDelete(User $user, Page $page): bool

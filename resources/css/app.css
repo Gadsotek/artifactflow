@@ -1514,7 +1514,7 @@ a {
   backdrop-filter: blur(18px);
 }
 
-.af-page-tools button {
+.af-page-tools :is(button, a) {
   display: inline-flex;
   min-height: 2.55rem;
   align-items: center;
@@ -1530,7 +1530,7 @@ a {
   cursor: pointer;
 }
 
-.af-page-tools button:hover {
+.af-page-tools :is(button, a):hover {
   background: var(--af-accent-soft);
   color: var(--af-accent);
 }

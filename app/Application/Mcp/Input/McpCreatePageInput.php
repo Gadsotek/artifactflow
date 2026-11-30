@@ -6,9 +6,11 @@ namespace App\Application\Mcp\Input;
 
 use App\Application\Mcp\McpProvenanceArguments;
 use App\Application\Mcp\McpToolArguments;
+use App\Application\Mcp\McpUntrustedFormat;
 use App\Application\Provenance\VersionProvenanceInput;
 use App\Domain\PageCatalog\PageStatus;
 use App\Domain\PageCatalog\PageType;
+use Carbon\CarbonImmutable;
 
 final readonly class McpCreatePageInput
 {
@@ -29,6 +31,11 @@ final readonly class McpCreatePageInput
         public array $tags,
         public ?string $sourceFilename,
         public ?VersionProvenanceInput $provenance,
+        public ?CarbonImmutable $documentDate,
+        public McpUntrustedFormat $untrustedFormat,
+        public bool $includeRelated,
+        /** @var list<\App\Application\PageCatalog\PageRelationDeclaration> */
+        public array $relations,
     ) {
     }
 
@@ -50,6 +57,10 @@ final readonly class McpCreatePageInput
             tags: $arguments->stringList('tags'),
             sourceFilename: $arguments->nullableString('source_filename'),
             provenance: $provenance->fromArguments($arguments),
+            documentDate: $arguments->documentDate(),
+            untrustedFormat: McpUntrustedFormat::fromArguments($arguments),
+            includeRelated: $arguments->bool('include_related', true),
+            relations: McpRelationDeclarations::fromArguments($arguments),
         );
     }
 }

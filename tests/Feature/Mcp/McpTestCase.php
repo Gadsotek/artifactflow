@@ -11,6 +11,7 @@ use App\Application\Mcp\McpRequestContext;
 use App\Application\PageCatalog\CreatePage;
 use App\Application\PageCatalog\CreatePageCommand;
 use App\Application\PageCatalog\PageAccess;
+use App\Application\PassageRetrieval\PassageExtractor;
 use App\Domain\Identity\WorkspaceRole;
 use App\Domain\PageCatalog\PageAccessSubjectType;
 use App\Domain\PageCatalog\PageStatus;
@@ -106,6 +107,15 @@ abstract class McpTestCase extends TestCase
         ]);
         Cache::lock(\App\Application\PageCatalog\PdfProcessingAdmission::SLOT_KEY)
             ->forceRelease();
+    }
+
+    protected function enablePassageSearch(): void
+    {
+        InstallationSettings::query()->forceCreate(app(InstallationLimitSettings::class)->current()->toPersistenceArray() + [
+            'passage_retrieval_enabled' => true,
+            'passage_retrieval_generation' => 1,
+            'passage_retrieval_extractor_revision' => PassageExtractor::REVISION,
+        ]);
     }
 
     /** @param list<array{text: string, pages: int, version: string, state: string}> $responses */

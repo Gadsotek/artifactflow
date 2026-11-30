@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('create_tag')]
-#[Description('Create or resolve an installation-wide tag using a workspace as the authority boundary.')]
+#[Description('Create a tag or reuse a visible tag using a workspace as the authority boundary.')]
 final class CreateTagTool extends ArtifactFlowTool
 {
     public function __construct(
@@ -37,6 +37,7 @@ final class CreateTagTool extends ArtifactFlowTool
         return [
             'workspace_uid' => $schema->string()->required(),
             'name' => $schema->string()->required(),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
         ];
     }
 

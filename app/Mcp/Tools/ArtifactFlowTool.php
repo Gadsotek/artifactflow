@@ -10,12 +10,17 @@ use App\Application\Mcp\McpToolArguments;
 use App\Application\Mcp\McpToolError;
 use App\Application\Mcp\McpToolGuard;
 use App\Application\Mcp\McpToolResult;
+use App\Application\Mcp\McpUntrustedFormat;
 use App\Domain\DomainRuleViolation;
+use App\Domain\PageCatalog\PageStatus;
 use App\Models\McpAccessToken;
 use App\Models\User;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Http\Request as HttpRequest;
+use Illuminate\JsonSchema\JsonSchemaTypeFactory;
+use Illuminate\JsonSchema\Types\StringType;
 use JsonException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -34,6 +39,42 @@ abstract class ArtifactFlowTool extends Tool
         private readonly HttpRequest $httpRequest,
         private readonly McpPayloadEncoder $payloadEncoder,
     ) {
+    }
+
+    public function toArray(): array
+    {
+        $tool = parent::toArray();
+        $tool['inputSchema']['additionalProperties'] = false;
+
+        return $tool;
+    }
+
+    final protected function untrustedFormatSchema(JsonSchema $schema): StringType
+    {
+        return $schema->string()->enum(McpUntrustedFormat::class)->default(McpUntrustedFormat::Wrapped->value)
+            ->description('Use declared to send designated plain-text fields as strings with their untrusted paths listed once. Wrapped preserves field-level envelopes.');
+    }
+
+    final protected function documentDateSchema(JsonSchema $schema): StringType
+    {
+        return $schema->string()->format('date')->description('Original document date in YYYY-MM-DD format.');
+    }
+
+    final protected function initialStatusSchema(JsonSchema $schema): StringType
+    {
+        $statuses = array_filter(PageStatus::cases(), static fn (PageStatus $status): bool => $status->canStartNewPage());
+
+        return $schema->string()->enum(array_column($statuses, 'value'))->default(PageStatus::Draft->value);
+    }
+
+    final protected function relationsSchema(JsonSchema $schema): \Illuminate\JsonSchema\Types\ArrayType
+    {
+        return $schema->array()->max(\App\Application\PageCatalog\PageRelations::MAX_DECLARATIONS)
+            ->items($schema->object([
+                'type' => $schema->string()->enum(\App\Domain\PageCatalog\PageRelationType::class)->required(),
+                'page_uid' => $schema->string()->required(),
+                'note' => $schema->string()->max(255),
+            ])->withoutAdditionalProperties())->description('Declare relations to visible pages. Supersedes requires review.');
     }
 
     /**
@@ -73,6 +114,7 @@ abstract class ArtifactFlowTool extends Tool
                 $scopes,
                 $rateLimited,
                 function (McpAccessToken $liveToken) use ($arguments, $run, $sessionId): McpToolResult {
+                    $arguments->rejectUnknown(array_keys($this->schema(new JsonSchemaTypeFactory())));
                     $this->mcpContext->activate($liveToken, $sessionId);
 
                     try {
@@ -96,7 +138,7 @@ abstract class ArtifactFlowTool extends Tool
     {
         $json = json_encode(
             $this->payloadEncoder->encode($result->payload),
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            McpPayloadEncoder::JSON_FLAGS,
         );
 
         if ($result->isError) {

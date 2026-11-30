@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\PassageRetrieval;
 
+use App\Application\PassageRetrieval\ExtractedTextPassages;
+use App\Application\PassageRetrieval\PassageCollector;
 use App\Application\PassageRetrieval\PassageExtractor;
 use App\Domain\PageCatalog\PageType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -12,6 +14,36 @@ use Tests\TestCase;
 final class PassageExtractorTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_the_extraction_deadline_starts_with_source_work(): void
+    {
+        $collector = new PassageCollector();
+        usleep(275_000);
+        self::assertTrue($collector->advance());
+        usleep(275_000);
+        self::assertFalse($collector->advance());
+        self::assertSame('limited', $collector->result()->outcome->value);
+    }
+
+    public function test_document_passages_locate_multibyte_excerpts_in_extracted_text(): void
+    {
+        $text = "  " . str_repeat('Total € field ', 190) . "\n\n  Last note.  ";
+        $result = (new ExtractedTextPassages())->extract($text, limited: true);
+
+        self::assertSame('limited', $result->outcome->value);
+        self::assertGreaterThan(1, count($result->passages));
+        $cursor = 0;
+        foreach ($result->passages as $passage) {
+            $locator = $passage->sourceLocator;
+            self::assertSame('extracted_text', $locator['kind']);
+            self::assertSame([], $passage->headingPath);
+            self::assertGreaterThanOrEqual($cursor, $locator['start_byte']);
+            self::assertTrue(mb_check_encoding($passage->excerpt, 'UTF-8'));
+            self::assertSame($passage->excerpt, substr($text, $locator['start_byte'], $locator['end_byte'] - $locator['start_byte']));
+            $cursor = $locator['end_byte'];
+        }
+        self::assertSame(strlen(rtrim($text)), $cursor);
+    }
 
     public function test_markdown_keeps_the_rule_and_exception_with_revision_relative_coordinates(): void
     {
@@ -92,6 +124,18 @@ final class PassageExtractorTest extends TestCase
         $ranges = $result->passages[1]->sourceLocator['ranges'];
         self::assertSame('VAT &amp; fee', substr($source, $ranges[0]['start_byte'], $ranges[0]['end_byte'] - $ranges[0]['start_byte']));
         self::assertSame(strrpos($source, 'Hold'), $ranges[2]['start_byte']);
+    }
+
+    public function test_table_with_column_headers_and_plain_data_rows_preserves_separate_citable_cells(): void
+    {
+        $source = '<table><tr><th>Column A</th><th>Column B</th></tr>'
+            . '<tr><td>Rowfizz 1</td><td>Rowfizz 2</td></tr></table>';
+        $result = app(PassageExtractor::class)->extract(PageType::HtmlArtifact, $source);
+
+        $this->assertSame(['Column A · Rowfizz 1', 'Column B · Rowfizz 2'], array_column($result->passages, 'excerpt'));
+        $locator = $result->passages[0]->sourceLocator;
+        self::assertSame('html_source_ranges', $locator['kind']);
+        $this->assertSame(['column_header', 'body'], array_column($locator['ranges'], 'role'));
     }
 
     public function test_table_blocks_separate_words_without_splitting_inline_text_or_inventing_source_ranges(): void

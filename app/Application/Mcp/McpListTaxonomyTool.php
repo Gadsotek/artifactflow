@@ -28,7 +28,14 @@ final readonly class McpListTaxonomyTool
 
     public function handle(User $actor, McpListTaxonomyInput $input): McpToolResult
     {
-        $taxonomy = $this->taxonomy->forUser($actor, $input->workspaceUid);
+        $taxonomy = $this->taxonomy->forUser($actor, $input->workspaceUid, countPages: true);
+        $allCategories = $input->kind === 'tags' ? [] : $taxonomy->categories;
+        $allTags = $input->kind === 'categories' ? [] : $taxonomy->tags;
+        $categoryTotal = count($allCategories);
+        $total = $categoryTotal + count($allTags);
+        $categories = array_slice($allCategories, $input->offset, $input->limit);
+        $tags = array_slice($allTags, max(0, $input->offset - $categoryTotal), $input->limit - count($categories));
+        $nextOffset = $input->offset + count($categories) + count($tags);
 
         return McpToolResult::success(new McpTaxonomyPayload(
             categories: array_map(static fn (Category $category): McpCategoryView => new McpCategoryView(
@@ -37,12 +44,17 @@ final readonly class McpListTaxonomyTool
                 slug: new McpUntrustedText($category->slug),
                 workspaceUid: $category->workspace_uid,
                 workspaceName: new McpUntrustedText($category->workspace->name),
-            ), $taxonomy->categories),
+                pageCount: $taxonomy->categoryCounts[$category->uid] ?? 0,
+            ), $categories),
             tags: array_map(static fn (Tag $tag): McpTagView => new McpTagView(
                 uid: $tag->uid,
                 name: new McpUntrustedText($tag->name),
                 slug: new McpUntrustedText($tag->slug),
-            ), $taxonomy->tags),
+                pageCount: $taxonomy->tagCounts[$tag->uid] ?? 0,
+            ), $tags),
+            totalCount: $total,
+            nextCursor: $nextOffset < $total ? (string) $nextOffset : null,
+            format: $input->format,
         ));
     }
 }

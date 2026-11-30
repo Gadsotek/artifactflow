@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Application\PassageRetrieval;
 
 use App\Application\PageCatalog\ArtifactContentReader;
-use App\Domain\PageCatalog\PageType;
 use App\Jobs\BackfillPassageIndex;
 use App\Jobs\PurgePassageGeneration;
 use App\Models\InstallationSettings;
@@ -25,6 +24,7 @@ final readonly class PassageMaintenance
     public function __construct(
         private PagePassageIndex $index,
         private ArtifactContentReader $reader,
+        private PassageSources $sources,
     ) {
     }
 
@@ -61,7 +61,7 @@ final readonly class PassageMaintenance
             $this->deleteBatch($table, $this->superseded($table, $generation), $generation);
         }
         $pages = $this->pending($generation, $revision)
-            ->with('currentVersion:uid,page_uid,content_storage_path,content_hash')
+            ->with('currentVersion:uid,page_uid,content_storage_path,content_hash,extracted_text')
             ->orderBy('pages.current_version_uid')->limit(self::BUILD_BATCH)->get();
         foreach ($pages as $page) {
             if ($this->index->activeGeneration() !== $generation) {
@@ -69,6 +69,14 @@ final readonly class PassageMaintenance
             }
             $version = $page->currentVersion;
             if (!$version instanceof PageVersion || $version->page_uid !== $page->uid) {
+                continue;
+            }
+            if (in_array($page->type, PassageSources::DOCUMENTS, true)) {
+                $prepared = $this->index->prepareDocument($page->type, $version);
+                if ($prepared === null || $prepared->generation !== $generation
+                    || !$this->index->publish($page->uid, $version->uid, $prepared)) {
+                    $this->recordFailure($page, $version, $generation, $revision, 'projection_failed');
+                }
                 continue;
             }
             $source = $this->reader->read($version->content_storage_path);
@@ -109,8 +117,11 @@ final readonly class PassageMaintenance
             ->join('page_versions as v', function (\Illuminate\Database\Query\JoinClause $join): void {
                 $join->on('v.uid', '=', 'pages.current_version_uid')->on('v.page_uid', '=', 'pages.uid');
             })
-            ->whereIn('pages.type', [PageType::Markdown, PageType::HtmlArtifact])
+            ->whereIn('pages.type', $this->sources->enabledTypes())
+            ->where(static fn (Builder $eligible): Builder => $eligible->whereIn('pages.type', PassageSources::AUTHORED)
+                ->orWhereNotNull('v.extracted_text'))
             ->whereNotExists(DB::table('passage_sets')->selectRaw('1')->whereColumn('page_version_uid', 'v.uid')
+                ->whereRaw(PassageSources::CURRENT_HASH_MATCH)
                 ->where('generation', $generation)->where('extractor_revision', $revision))
             ->whereNotExists(DB::table('passage_index_failures')->selectRaw('1')->whereColumn('page_version_uid', 'v.uid')
                 ->where('generation', $generation)->where('extractor_revision', $revision)->where('retry_at', '>', now()));
@@ -147,7 +158,8 @@ final readonly class PassageMaintenance
             $current = Page::query()->whereKey($page->uid)->lockForUpdate()->first(['current_version_uid']);
             $key = ['page_version_uid' => $version->uid, 'generation' => $generation, 'extractor_revision' => $revision];
             if ($current?->current_version_uid !== $version->uid || $this->index->activeGeneration(lock: true) !== $generation
-                || DB::table('passage_sets')->where($key)->exists()) {
+                || DB::table('passage_sets')->where($key)->where('source_hash', in_array($page->type, PassageSources::DOCUMENTS, true)
+                    ? hash('sha256', $version->extracted_text ?? '') : $version->content_hash)->exists()) {
                 return;
             }
             $existing = DB::table('passage_index_failures')->where($key)->first(['uid', 'attempts']);

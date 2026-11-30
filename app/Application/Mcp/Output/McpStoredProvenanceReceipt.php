@@ -5,9 +5,19 @@ declare(strict_types=1);
 namespace App\Application\Mcp\Output;
 
 use App\Application\Mcp\McpWirePayload;
+use App\Application\Provenance\VersionGrounding;
 
 final readonly class McpStoredProvenanceReceipt implements McpWirePayload
 {
+    /** @return list<string> */
+    public static function declaredFields(): array
+    {
+        return [
+            ...McpProducerView::declaredFields('stored_provenance.direct_version_producers[]'),
+            ...McpGroundingView::declaredFields('stored_provenance'),
+        ];
+    }
+
     /**
      * @param list<McpProducerView> $directVersionProducers
      */
@@ -15,6 +25,7 @@ final readonly class McpStoredProvenanceReceipt implements McpWirePayload
         public bool $supplied,
         public string $completeness,
         public array $directVersionProducers,
+        private ?VersionGrounding $grounding = null,
     ) {
     }
 
@@ -23,7 +34,7 @@ final readonly class McpStoredProvenanceReceipt implements McpWirePayload
      */
     public function toWire(): array
     {
-        return [
+        $payload = [
             'supplied' => $this->supplied,
             'completeness' => $this->completeness,
             'direct_version_producers' => array_map(
@@ -31,5 +42,10 @@ final readonly class McpStoredProvenanceReceipt implements McpWirePayload
                 $this->directVersionProducers,
             ),
         ];
+        if ($this->grounding !== null) {
+            $payload += (new McpGroundingView($this->grounding))->toWire();
+        }
+
+        return $payload;
     }
 }

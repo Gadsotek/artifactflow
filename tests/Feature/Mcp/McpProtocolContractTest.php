@@ -37,7 +37,10 @@ final class McpProtocolContractTest extends McpTestCase
                 'id' => 'invalid-4',
                 'method' => 'tools/list',
             ])
-            ->assertTooManyRequests();
+            ->assertTooManyRequests()
+            ->assertHeader('Retry-After')
+            ->assertJsonPath('id', 'invalid-4')
+            ->assertJsonPath('error.data.type', 'rate_limited');
     }
 
     public function test_mcp_rejects_a_cross_origin_browser_request(): void

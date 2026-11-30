@@ -46,6 +46,11 @@ final readonly class RestorePageVersion
      */
     public function handle(User $actor, RestorePageVersionCommand $command): PageVersion
     {
+        return $this->handleWithOutcome($actor, $command)->restoredVersion;
+    }
+
+    public function handleWithOutcome(User $actor, RestorePageVersionCommand $command): RestoredPageVersion
+    {
         $actorUid = ActorId::fromUser($actor);
         $page = PageFinder::requireByUid($command->pageUid);
 
@@ -54,12 +59,11 @@ final readonly class RestorePageVersion
         }
 
         $sourceVersion = $this->sourceVersion($command->versionUid, $page);
+        $this->ensureExpectedCurrentVersion($page, $command->expectedCurrentVersionUid);
 
         if ($page->current_version_uid === $sourceVersion->uid) {
-            return $sourceVersion;
+            return new RestoredPageVersion($sourceVersion, $sourceVersion, $page->status);
         }
-
-        $this->ensureExpectedCurrentVersion($page, $command->expectedCurrentVersionUid);
 
         $sourceContent = $this->contentReader->read($sourceVersion->content_storage_path);
 
@@ -106,7 +110,7 @@ final readonly class RestorePageVersion
                 &$transactionCallbackCompleted,
                 $preparedAppend,
                 $sourceVersion,
-            ): PageVersion {
+            ): RestoredPageVersion {
                 // Re-fetch under the page row lock and re-authorize against fresh authority.
                 // The pre-transaction canEdit() ran against PageAccess's scoped cache; an
                 // edit right revoked while this request waited for the lock must still block
@@ -127,9 +131,10 @@ final readonly class RestorePageVersion
                 $this->recordRestored($page, $sourceVersion, $restoredVersion, $actorUid, $previousCurrentVersionUid);
 
                 $prunedStoragePaths = $this->versionPruner->pruneToCap($page, $actorUid);
+                $status = $page->refresh()->status;
                 $transactionCallbackCompleted = true;
 
-                return $restoredVersion;
+                return new RestoredPageVersion($restoredVersion, $sourceVersion, $status);
             });
         } catch (Throwable $exception) {
             // Preserve promoted paths after callback completion because PostgreSQL

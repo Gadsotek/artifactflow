@@ -82,6 +82,16 @@
                             <span class="text-sm font-medium">Tags</span>
                             <input class="mt-2 w-full" name="tags" type="text" value="{{ old('tags', $metadataTagNames) }}">
                         </label>
+                        @if ($canChangeHub)
+                            <label class="block">
+                                <span class="text-sm font-medium">Hub</span>
+                                <select class="mt-2 w-full" name="hub">
+                                    <option value="none" @selected(old('hub', $page->is_hub ? $page->hub_scope->value : 'none') === 'none')>None</option>
+                                    <option value="workspace" @selected(old('hub', $page->is_hub ? $page->hub_scope->value : 'none') === 'workspace')>Workspace hub</option>
+                                    <option value="category" @selected(old('hub', $page->is_hub ? $page->hub_scope->value : 'none') === 'category')>Category hub</option>
+                                </select>
+                            </label>
+                        @endif
                         <button class="af-primary-button w-full" type="submit">Save metadata</button>
                     </form>
                 </section>

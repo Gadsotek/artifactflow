@@ -14,13 +14,13 @@ use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 final readonly class CreateTag
 {
     public function __construct(
         private PageAccess $access,
         private TagSynchronizer $tags,
+        private TagVocabulary $vocabulary,
         private DomainEventRecorder $events,
         private AuditLogger $audit,
     ) {
@@ -39,10 +39,9 @@ final readonly class CreateTag
             throw new DomainRuleViolation('Tag name must not be blank.');
         }
 
-        $slug = Str::slug($name);
         $actorUid = ActorId::fromUser($actor);
 
-        return DB::transaction(function () use ($actor, $actorUid, $command, $name, $slug): Tag {
+        return DB::transaction(function () use ($actor, $actorUid, $command, $name): Tag {
             // Standalone tags use a workspace only as their authority boundary. Lock that
             // workspace before touching the installation-wide vocabulary so a concurrent
             // membership demotion/removal serializes with this write, then reauthorize from
@@ -51,13 +50,7 @@ final readonly class CreateTag
             $this->access->flushCache();
             $this->access->ensureCanCreateInWorkspace($actor, $command->workspaceUid);
 
-            $tag = Tag::query()->firstOrCreate(
-                ['slug' => $slug],
-                [
-                    'name' => $name,
-                    'created_by_user_uid' => $actorUid,
-                ],
-            );
+            $tag = $this->vocabulary->resolve($actor, $command->workspaceUid, $name);
 
             if (!$tag->wasRecentlyCreated) {
                 return $tag;

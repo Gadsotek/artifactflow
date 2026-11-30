@@ -10,10 +10,10 @@ use Generator;
 final class HtmlTablePassages
 {
     /**
-     * Recognize a rectangular table with one column-header row and a leading
-     * row header. Validate the whole grid before assigning any column index.
+     * Recognize a rectangular table with one column-header row and optional
+     * leading row headers. Validate the grid before assigning column labels.
      *
-     * @return Generator<int, array{HtmlPassageText, HtmlPassageText, HtmlPassageText}>
+     * @return Generator<int, array{HtmlPassageText|null, HtmlPassageText, HtmlPassageText}>
      */
     public function cells(Element $table, HtmlTextReader $reader, PassageCollector $collector): Generator
     {
@@ -29,11 +29,12 @@ final class HtmlTablePassages
             return;
         }
         $rows = [];
+        $withRowHeaders = ($elements[0]->firstElementChild->localName ?? null) === 'th';
         foreach ($elements as $row) {
             if (!$collector->advance()) {
                 return;
             }
-            $cells = $this->rowCells($row, headerRow: false);
+            $cells = $this->rowCells($row, headerRow: false, withRowHeader: $withRowHeaders);
             if (count($cells) !== count($headers)) {
                 $collector->markLimited();
 
@@ -44,13 +45,13 @@ final class HtmlTablePassages
 
         $columns = [];
         foreach ($headers as $index => $header) {
-            if ($index > 0) {
+            if (!$withRowHeaders || $index > 0) {
                 $columns[$index] = $reader->single($header);
             }
         }
 
         foreach ($rows as $cells) {
-            $rowHeader = $reader->single($cells[0]);
+            $rowHeader = $withRowHeaders ? $reader->single($cells[0]) : null;
             foreach ($columns as $index => $column) {
                 if (!$collector->advance()) {
                     return;
@@ -59,7 +60,7 @@ final class HtmlTablePassages
                 if ($value === null) {
                     continue;
                 }
-                if ($column === null || $rowHeader === null) {
+                if ($column === null || ($withRowHeaders && $rowHeader === null)) {
                     $collector->markLimited();
                     continue;
                 }
@@ -69,11 +70,11 @@ final class HtmlTablePassages
     }
 
     /** @return list<Element> */
-    private function rowCells(Element $row, bool $headerRow): array
+    private function rowCells(Element $row, bool $headerRow, bool $withRowHeader = false): array
     {
         $cells = [];
         foreach ($row->children as $index => $cell) {
-            $header = $headerRow || $index === 0;
+            $header = $headerRow || ($withRowHeader && $index === 0);
             $scope = strtolower(trim($cell->getAttribute('scope') ?? ''));
             if ($cell->localName !== ($header ? 'th' : 'td')
                 || ($scope !== '' && (!$header || $scope !== ($headerRow ? 'col' : 'row')))

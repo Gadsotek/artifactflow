@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Domain\PageCatalog\PageAccessMode;
+use App\Domain\PageCatalog\PageHubScope;
 use App\Domain\PageCatalog\PageStatus;
 use App\Domain\PageCatalog\PageType;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -24,12 +26,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $title
  * @property string $slug
  * @property string|null $description
+ * @property CarbonImmutable|null $document_date
  * @property string $search_vector
  * @property PageAccessMode $access_mode
  * @property int $metadata_revision
  * @property int $preview_access_revision
  * @property PageType $type
  * @property PageStatus $status
+ * @property bool $is_hub
+ * @property PageHubScope $hub_scope
  * @property Category|null $category
  * @property PageVersion|null $currentVersion
  * @property User $owner
@@ -61,10 +66,13 @@ final class Page extends Model
     {
         return [
             'access_mode' => PageAccessMode::class,
+            'document_date' => 'immutable_date',
             'metadata_revision' => 'integer',
             'preview_access_revision' => 'integer',
             'type' => PageType::class,
             'status' => PageStatus::class,
+            'is_hub' => 'boolean',
+            'hub_scope' => PageHubScope::class,
         ];
     }
 

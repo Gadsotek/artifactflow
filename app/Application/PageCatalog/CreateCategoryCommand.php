@@ -9,6 +9,7 @@ final readonly class CreateCategoryCommand
     public function __construct(
         public string $workspaceUid,
         public string $name,
+        public bool $reuseExisting = false,
     ) {
     }
 }

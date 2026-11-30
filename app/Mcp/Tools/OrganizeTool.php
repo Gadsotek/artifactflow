@@ -9,6 +9,7 @@ use App\Application\Mcp\McpAccessTokenIssuer;
 use App\Application\Mcp\McpOrganizeTool as Handler;
 use App\Application\Mcp\McpToolArguments;
 use App\Application\Mcp\McpToolResult;
+use App\Domain\PageCatalog\PageStatus;
 use App\Models\McpAccessToken;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -18,7 +19,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('organize')]
-#[Description('Rename, categorize, tag, or reparent an editable page with metadata concurrency protection.')]
+#[Description('Rename, categorize, tag, reparent, or set the original document date of an editable page with metadata concurrency protection.')]
 final class OrganizeTool extends ArtifactFlowTool
 {
     public function __construct(
@@ -40,6 +41,12 @@ final class OrganizeTool extends ArtifactFlowTool
                 ->description('Must match metadata_revision returned by read or search.')
                 ->required(),
             'title' => $schema->string(),
+            'status' => $schema->string()
+                ->enum([PageStatus::Draft->value, PageStatus::Approved->value, PageStatus::Deprecated->value])
+                ->description('Apply an allowed editorial status transition. To return an approved page to draft, append a new content version.'),
+            'document_date' => $this->documentDateSchema($schema)
+                ->description('Set the original document date in YYYY-MM-DD format, or null to clear it.')
+                ->nullable(),
             'parent_page_uid' => $schema->string()
                 ->description('Set a visible parent in the same workspace, or null to detach.')
                 ->nullable(),
@@ -49,6 +56,11 @@ final class OrganizeTool extends ArtifactFlowTool
             'tags' => $schema->array()
                 ->description('Replace the complete tag set; an empty list clears it.')
                 ->items($schema->string()),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
+            'relations' => $this->relationsSchema($schema),
+            'is_hub' => $schema->boolean()->description('Designate or clear the scope’s hub page.'),
+            'hub_scope' => $schema->string()->enum(\App\Domain\PageCatalog\PageHubScope::class)
+                ->description('Optional with is_hub: true. Use category for the page’s current category.'),
         ];
     }
 

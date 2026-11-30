@@ -20,7 +20,7 @@
         </header>
 
         <div class="af-page-grid af-workspace-layout mx-auto grid max-w-7xl gap-8 px-6 py-8">
-            <x-workspace-navigation :workspaces="$workspaces" :current-workspace-uid="$currentWorkspaceUid" create-dialog="library-workspace-create-dialog" />
+            <x-workspace-navigation :actor="$user" :workspaces="$workspaces" :current-workspace-uid="$currentWorkspaceUid" create-dialog="library-workspace-create-dialog" />
 
             <section class="af-workspace-content space-y-6">
                 <form class="space-y-3" method="GET" action="{{ route('pages.index') }}">
@@ -33,19 +33,15 @@
                             </span>
                         </label>
 
-                        @if ($currentWorkspaceUid === PageSearchFilters::ALL_WORKSPACES)
-                            <label class="text-sm">
-                                <span class="font-medium text-zinc-700 dark:text-zinc-300">Workspace</span>
-                                <select class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50" data-library-workspace-filter name="workspace_uid">
-                                    <option value="all" @selected($filters->workspaceUid === PageSearchFilters::ALL_WORKSPACES)>All visible</option>
-                                    @foreach ($workspaces as $workspace)
-                                        <option value="{{ $workspace->uid }}" @selected($filters->workspaceUid === $workspace->uid)>{{ $workspace->name }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-                        @else
-                            <input name="workspace_uid" type="hidden" value="{{ $currentWorkspaceUid }}">
-                        @endif
+                        <label class="text-sm">
+                            <span class="font-medium text-zinc-700 dark:text-zinc-300">Workspace</span>
+                            <select class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50" data-library-workspace-filter name="workspace_uid">
+                                <option value="all" @selected($currentWorkspaceUid === null || $currentWorkspaceUid === PageSearchFilters::ALL_WORKSPACES)>All accessible workspaces</option>
+                                @foreach ($workspaces as $workspace)
+                                    <option value="{{ $workspace->uid }}" @selected($currentWorkspaceUid === $workspace->uid)>{{ str_repeat('— ', $workspace->depth) }}{{ $workspace->name }}</option>
+                                @endforeach
+                            </select>
+                        </label>
 
                         <label class="text-sm">
                             <span class="font-medium text-zinc-700 dark:text-zinc-300">Type</span>
@@ -155,8 +151,12 @@
                 >
                     @if ($pages === [])
                         <div class="border-t border-zinc-200 pt-8 dark:border-zinc-800">
-                        <h2 class="text-lg font-semibold text-zinc-950 dark:text-zinc-50">No pages found</h2>
-                        <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Create a page or adjust the current filters.</p>
+                            <h2 class="text-lg font-semibold text-zinc-950 dark:text-zinc-50">No pages found</h2>
+                            @if ($allWorkspacesSearchUrl !== null)
+                                <a class="af-secondary-button mt-3" href="{{ $allWorkspacesSearchUrl }}">Search all accessible workspaces</a>
+                            @else
+                                <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Create a page or adjust the current filters.</p>
+                            @endif
                         </div>
                     @else
                         <div class="af-result-list divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
@@ -214,11 +214,7 @@
                         @endforeach
                         </div>
                     @endif
-                    <nav class="af-pagination" aria-label="Library pagination">
-                        @if ($previousPageUrl !== null)<a class="af-secondary-button" href="{{ $previousPageUrl }}">← Previous pages</a>@endif
-                        <span>Page {{ $pageNumber }}</span>
-                        @if ($nextPageUrl !== null)<a class="af-secondary-button" href="{{ $nextPageUrl }}">Next pages →</a>@endif
-                    </nav>
+                    {{ $pagination->links('components.library-pagination') }}
                 </div>
             </section>
         </div>

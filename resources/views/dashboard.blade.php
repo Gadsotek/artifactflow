@@ -12,7 +12,7 @@
         </header>
 
         <div class="af-page-grid af-workspace-layout mx-auto grid max-w-7xl gap-8 px-6 py-8">
-            <x-workspace-navigation :workspaces="$workspaces" :current-workspace-uid="$currentWorkspaceUid" create-dialog="workspace-create-dialog" :dashboard="true" />
+            <x-workspace-navigation :actor="$user" :workspaces="$workspaces" :current-workspace-uid="$currentWorkspaceUid" create-dialog="workspace-create-dialog" :dashboard="true" />
 
             <section class="af-workspace-content space-y-6">
                 @if (session('status'))

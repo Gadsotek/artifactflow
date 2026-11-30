@@ -29,6 +29,8 @@ final readonly class McpAccessTokenIssuer
     public const string SCOPE_ORGANIZE = 'mcp:organize';
     public const string SCOPE_UPLOAD = 'mcp:upload';
     public const string SCOPE_SHARE = 'mcp:share';
+    public const string SCOPE_ARCHIVE = 'mcp:archive';
+    public const string SCOPE_DELETE = 'mcp:delete';
 
     /**
      * @var list<string>
@@ -41,6 +43,8 @@ final readonly class McpAccessTokenIssuer
         self::SCOPE_ORGANIZE,
         self::SCOPE_UPLOAD,
         self::SCOPE_SHARE,
+        self::SCOPE_ARCHIVE,
+        self::SCOPE_DELETE,
     ];
 
     /**
@@ -52,6 +56,8 @@ final readonly class McpAccessTokenIssuer
         self::SCOPE_ORGANIZE,
         self::SCOPE_UPLOAD,
         self::SCOPE_SHARE,
+        self::SCOPE_ARCHIVE,
+        self::SCOPE_DELETE,
     ];
 
     /**

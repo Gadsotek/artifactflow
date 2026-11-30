@@ -46,6 +46,7 @@ final readonly class PersonalNavigationController
             'quick',
             trim($request->string('q')->toString()),
             $request->filled('workspace_uid') ? $request->string('workspace_uid')->toString() : null,
+            $request->boolean('editable'),
         )])->header('Cache-Control', 'private, no-store');
     }
 

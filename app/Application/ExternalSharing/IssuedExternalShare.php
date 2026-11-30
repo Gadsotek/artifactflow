@@ -8,10 +8,12 @@ use App\Models\ExternalShare;
 
 final readonly class IssuedExternalShare
 {
+    /** @param list<string> $warnings */
     public function __construct(
         public ExternalShare $share,
         #[\SensitiveParameter]
         private string $rawSecret,
+        public array $warnings = [],
     ) {
     }
 
