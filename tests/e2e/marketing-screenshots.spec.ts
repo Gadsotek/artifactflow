@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 type Demo = {
   email: string;
@@ -42,6 +42,24 @@ async function capture(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${output}/${name}.png`, animations: 'disabled' });
 }
 
+async function captureSocialCard(dashboard: Page): Promise<void> {
+  // The published artwork has a 752 × 507 browser viewport inside its branded frame.
+  await dashboard.setViewportSize({ width: 1504, height: 1014 });
+  const screen = await dashboard.screenshot({ animations: 'disabled' });
+  await dashboard.setViewportSize({ width: 1600, height: 1000 });
+  const artwork = readFileSync('site/assets/artifactflow-social.png');
+  const card = await dashboard.context().newPage();
+  await card.setViewportSize({ width: 1200, height: 630 });
+  await card.setContent(`
+    <body style="margin:0">
+      <img width="1200" height="630" src="data:image/png;base64,${artwork.toString('base64')}">
+      <img width="752" height="507" style="position:absolute;left:411px;top:89px;border-radius:0 0 12px 12px"
+           src="data:image/png;base64,${screen.toString('base64')}">
+    </body>`);
+  await card.screenshot({ path: `${output}/artifactflow-social.png` });
+  await card.close();
+}
+
 test('marketing screenshots show a fictional team using the real application', async ({ page }) => {
   test.skip(
     mode !== 'automatic',
@@ -58,7 +76,11 @@ test('marketing screenshots show a fictional team using the real application', a
   await page.goto(`/dashboard?workspace_uid=${demo.workspaceUid}`);
   await expect(page.getByRole('heading', { name: 'Engineering', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Continue where you left off' })).toBeVisible();
+  const workspaces = page.getByRole('complementary', { name: 'Workspaces' });
+  await expect(workspaces.getByRole('button', { name: '1 child workspace in Product design' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(workspaces.getByRole('button', { name: '1 child workspace in Engineering' })).toHaveAttribute('aria-expanded', 'true');
   await capture(page, 'app-dashboard');
+  await captureSocialCard(page);
   await page.goto(`/pages?workspace_uid=${demo.workspaceUid}`);
   const plannerCard = page.getByRole('link').filter({
     has: page.getByRole('heading', { name: 'Sprint capacity planner', exact: true }),

@@ -49,6 +49,7 @@ $team = $workspaces->handle($alex, 'Northstar Labs');
 $engineering = $workspaces->handle($alex, 'Engineering', $team->uid);
 $runbooks = $workspaces->handle($alex, 'Runbooks', $engineering->uid);
 $design = $workspaces->handle($alex, 'Product design', $team->uid);
+$workspaces->handle($alex, 'Research', $design->uid);
 $operations = $workspaces->handle($alex, 'Operations', $team->uid);
 foreach ([$jamie, $sam] as $member) {
     WorkspaceMembership::query()->forceCreate([
