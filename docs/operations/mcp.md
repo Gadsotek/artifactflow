@@ -103,7 +103,7 @@ docker compose exec -T app php artisan artifactflow:mcp-token-revoke --uid="<mcp
 | `mcp:update` | Append content, restore retained versions, update descriptions |
 | `mcp:organize` | Edit organization, editorial status, and page relations, or create categories and tags |
 | `mcp:upload` | Binary ingestion combined with create or update scope |
-| `mcp:share` | Create a narrow external share for an owned editable page while the workspace permits it |
+| `mcp:share` | List or revoke shares for an owned editable page, or create one where the workspace permits it |
 | `mcp:archive` | Archive an owned editable page or restore it to draft with confirmation |
 | `mcp:delete` | Request permanent deletion of an owned editable page and execute it after a human workspace administrator approves the request |
 
@@ -212,14 +212,21 @@ when following `next_cursor`.
 
 External sharing is disabled by default. When enabled, `mcp:share` creates
 only expiring or one-time links under the owner and workspace rules above.
+Pass a retained `version_uid` to pin the link. Omitting it follows the current
+version.
 Expiring links allow multiple sessions until expiry. One-time links allow
 exactly one successful explicit redemption, with no time-based expiration;
 the established viewing session continues while live authorization remains
-valid. The modes cannot be combined. Both are manually revocable through the
-authorized app interface; MCP cannot list or revoke shares. Bearer possession
+valid. Choose one mode. Use `list_external_shares` for metadata without
+credentials and `revoke_external_share` to end future access. Bearer possession
 does not authenticate the recipient, and revocation cannot retract delivered
 content. Keep returned share URLs out of artifact content, prompts, traces,
 and logs. See the [sharing contract](../architecture/external-sharing.md).
+
+`has_open_view_session` reports whether a viewing session record is
+retained. It can remain true after a one-time link has been redeemed and
+the recipient has closed the tab. The share status reports whether the
+link is active, redeemed, expired, revoked, or otherwise unavailable.
 
 Use `archive_page` with `confirmed: true` after consent. Set
 `archived: false` to restore the page to draft. For permanent deletion,

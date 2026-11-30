@@ -21,6 +21,9 @@ final class ExternalShareStatusResolver
         if ($share->revoked_at instanceof CarbonImmutable) {
             return ExternalShareStatus::Revoked;
         }
+        if ($share->pinned_version_uid !== null && !$page->versions()->whereKey($share->pinned_version_uid)->exists()) {
+            return ExternalShareStatus::Invalidated;
+        }
 
         if ($share->redeemed_at instanceof CarbonImmutable) {
             return ExternalShareStatus::Redeemed;

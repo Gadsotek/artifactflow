@@ -13,6 +13,7 @@ final readonly class CreateExternalShareCommand
         public string $pageUid,
         public ExternalShareMode $mode,
         public ?CarbonImmutable $expiresAt,
+        public ?string $versionUid = null,
     ) {
     }
 }

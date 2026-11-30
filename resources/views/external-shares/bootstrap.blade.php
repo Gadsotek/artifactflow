@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="robots" content="noindex,nofollow,noarchive">
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg">
         <title>External artifact · ArtifactFlow</title>
         @include('external-shares.partials.theme-bootstrap')
         @vite(['resources/css/app.css', 'resources/js/external-share-bootstrap.js'])

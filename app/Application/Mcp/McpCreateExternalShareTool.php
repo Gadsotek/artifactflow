@@ -49,6 +49,7 @@ final readonly class McpCreateExternalShareTool
                     pageUid: $page->uid,
                     mode: $input->mode,
                     expiresAt: $input->expiresAt,
+                    versionUid: $input->versionUid,
                 ),
             );
 
@@ -60,6 +61,8 @@ final readonly class McpCreateExternalShareTool
                 createdAt: $issued->share->created_at->toISOString()
                     ?? throw new LogicException('Issued external share has no creation timestamp.'),
                 url: $this->urls->forIssuedShare($issued),
+                pinnedVersionUid: $issued->share->pinned_version_uid,
+                warnings: $issued->warnings,
             ));
         });
     }

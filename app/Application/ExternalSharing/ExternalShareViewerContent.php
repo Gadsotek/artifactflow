@@ -45,7 +45,7 @@ final readonly class ExternalShareViewerContent
             return null;
         }
 
-        $versionUid = $context->page->current_version_uid;
+        $versionUid = $context->versionUid();
 
         if ($versionUid === null) {
             return null;

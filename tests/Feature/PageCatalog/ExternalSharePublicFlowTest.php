@@ -67,6 +67,7 @@ final class ExternalSharePublicFlowTest extends TestCase
             $this->assertStringContainsString("form-action 'none'", $csp);
             $this->assertStringContainsString("connect-src 'self'", $csp);
             $this->assertStringNotContainsString('challenges.cloudflare.com', $csp);
+            $this->assertStringNotContainsString("webrtc 'block'", $csp);
         }
 
         $this->assertNull($issued->share->refresh()->redeemed_at);

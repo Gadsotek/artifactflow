@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property string $uid
  * @property string $page_uid
+ * @property string|null $pinned_version_uid
  * @property string $secret_hash
  * @property ExternalShareMode $mode
  * @property CarbonImmutable|null $expires_at

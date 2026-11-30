@@ -58,6 +58,7 @@ final readonly class ExternalShareExchangeController
                     'mode' => $result->share->mode->value,
                     'expires_at' => $result->share->expires_at?->toISOString(),
                     'acknowledgement_required' => $result->acknowledgementRequired,
+                    'pinned_version' => $result->share->pinned_version_uid !== null,
                 ],
             ]);
         }

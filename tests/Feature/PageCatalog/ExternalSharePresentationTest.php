@@ -16,10 +16,13 @@ use App\Application\ExternalSharing\ExternalShareWindowToken;
 use App\Application\ExternalSharing\ResolveExternalShareView;
 use App\Application\Identity\CreateSharedWorkspace;
 use App\Application\Identity\CreateUser;
+use App\Application\PageCatalog\ChangePageEditorialStatus;
 use App\Application\PageCatalog\CreatePage;
 use App\Application\PageCatalog\CreatePageCommand;
 use App\Application\PageCatalog\DocxProcessorProtocol;
 use App\Application\PageCatalog\PdfProcessingResult;
+use App\Application\PageCatalog\UpdatePageContent;
+use App\Application\PageCatalog\UpdatePageContentCommand;
 use App\Application\PageCatalog\XlsxManifestValidator;
 use App\Application\PageCatalog\XlsxProcessorProtocol;
 use App\Domain\DomainRuleViolation;
@@ -27,6 +30,7 @@ use App\Domain\ExternalSharing\ExternalPagePresentation;
 use App\Domain\ExternalSharing\ExternalShareMode;
 use App\Domain\ExternalSharing\ExternalShareSessionKind;
 use App\Domain\PageCatalog\ArtifactDerivativeKind;
+use App\Domain\PageCatalog\PageStatus;
 use App\Domain\PageCatalog\PageType;
 use App\Models\DocxVersionFact;
 use App\Models\ExternalShare;
@@ -444,6 +448,37 @@ final class ExternalSharePresentationTest extends TestCase
             ->assertDontSee('Download');
     }
 
+    public function test_deprecated_artifacts_show_the_warning_in_the_external_viewer(): void
+    {
+        [$owner, $page] = $this->pageFixture(PageType::Markdown, '# Shared deprecated guide');
+        $status = app(ChangePageEditorialStatus::class);
+        $status->handle($owner, $page->uid, PageStatus::Approved);
+        $status->handle($owner, $page->uid, PageStatus::Deprecated);
+
+        [$shareUid, $sessionUid, $credential, , $windowToken] = $this->viewCredential($owner, $page);
+        $this->viewerContent($shareUid, $sessionUid, $credential, $windowToken)
+            ->assertOk()
+            ->assertSee('This artifact is deprecated.')
+            ->assertSee('Shared deprecated guide');
+    }
+
+    public function test_a_pinned_share_keeps_the_selected_version_and_fails_closed_when_it_is_pruned(): void
+    {
+        [$owner, $page] = $this->pageFixture(PageType::Markdown, '# Original revision');
+        $pinned = $page->current_version_uid;
+        [$shareUid, $sessionUid, $credential, , $windowToken] = $this->viewCredential($owner, $page, $pinned);
+        app(UpdatePageContent::class)->handle($owner, new UpdatePageContentCommand(
+            pageUid: $page->uid,
+            content: '# New revision',
+            baseVersionUid: $pinned,
+            changeSummary: 'Replace the shared wording.',
+        ));
+        $this->viewerContent($shareUid, $sessionUid, $credential, $windowToken)
+            ->assertOk()->assertSee('Original revision')->assertSee('Pinned version')->assertDontSee('New revision');
+        PageVersion::query()->whereKey($pinned)->delete();
+        $this->viewerContent($shareUid, $sessionUid, $credential, $windowToken)->assertNotFound();
+    }
+
     public function test_html_uses_an_opaque_script_sandbox_and_a_share_bound_artifact_url(): void
     {
         $openedAt = CarbonImmutable::parse('2026-07-30T10:00:00Z');
@@ -811,7 +846,7 @@ final class ExternalSharePresentationTest extends TestCase
     /**
      * @return array{string, string, string, string, string}
      */
-    private function viewCredential(User $owner, Page $page): array
+    private function viewCredential(User $owner, Page $page, ?string $versionUid = null): array
     {
         $issued = app(CreateExternalShare::class)->handle(
             $owner,
@@ -819,6 +854,7 @@ final class ExternalSharePresentationTest extends TestCase
                 $page->uid,
                 ExternalShareMode::ExpiresAt,
                 CarbonImmutable::now()->addHour(),
+                versionUid: $versionUid,
             ),
         );
         $exchange = app(ExchangeExternalShare::class)->handle($issued->share->uid, $issued->secret());

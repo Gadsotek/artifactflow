@@ -16,6 +16,7 @@ use App\Mcp\Tools\CreateTool;
 use App\Mcp\Tools\CreateXlsxTool;
 use App\Mcp\Tools\DeletePageTool;
 use App\Mcp\Tools\FindRelatedTool;
+use App\Mcp\Tools\ListExternalSharesTool;
 use App\Mcp\Tools\ListTaxonomyTool;
 use App\Mcp\Tools\ListVersionsTool;
 use App\Mcp\Tools\ListWorkspacesTool;
@@ -27,6 +28,7 @@ use App\Mcp\Tools\ReplacePdfTool;
 use App\Mcp\Tools\ReplaceXlsxTool;
 use App\Mcp\Tools\RevertTool;
 use App\Mcp\Tools\ReviewRelationTool;
+use App\Mcp\Tools\RevokeExternalShareTool;
 use App\Mcp\Tools\SearchPassagesTool;
 use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\UpdateDescriptionTool;
@@ -73,6 +75,8 @@ final class ArtifactFlowServer extends Server
         ArchivePageTool::class,
         DeletePageTool::class,
         CreateExternalShareTool::class,
+        ListExternalSharesTool::class,
+        RevokeExternalShareTool::class,
         UpdateTool::class,
         ReplaceImageTool::class,
         ReplacePdfTool::class,
@@ -88,7 +92,7 @@ final class ArtifactFlowServer extends Server
     public function __construct(Transport $transport)
     {
         parent::__construct($transport);
-        $this->instructions .= ' If list_workspaces supplies a hub_page_uid for your workspace, read that page first. For a category, use standard search scoped to the category and read any category hub marked is_hub before writing. Use find_related before publishing related work or proposing a supersession. Inspect relevant full text, original document dates, and grounding. Confirmed successors and open conflicts appear on read when visible. Supersedes declarations normally require human review. Permanent deletion requires a separately scoped token and a fresh browser approval from a human workspace administrator.';
+        $this->instructions .= ' If list_workspaces supplies a hub_page_uid for your workspace, read that page first. For a category, use standard search scoped to the category and read any category hub marked is_hub before writing. Use find_related before publishing related work or proposing a supersession. Inspect relevant full text, original document dates, and grounding. Confirmed successors and open conflicts appear on read when visible. Supersedes declarations normally require human review. Use list_external_shares and revoke_external_share for owned editable pages without disclosing any link secret. Permanent deletion requires a separately scoped token and a fresh browser approval from a human workspace administrator.';
         $this->instructions .= sprintf(
             ' MCP allows %d requests per principal per minute, %d writes per principal per minute, and %d transport requests per source IP per minute. If rate_limited, wait the retry_after number of seconds before retrying.',
             max(1, config()->integer('rate_limits.mcp_per_minute', 60)),

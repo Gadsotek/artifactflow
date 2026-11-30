@@ -246,8 +246,8 @@ final class McpAuthorizationAndErrorContractTest extends McpTestCase
         $tools->assertOk();
         $toolDefinitions = $tools->json('result.tools');
         $this->assertIsArray($toolDefinitions);
-        $this->assertCount(24, $toolDefinitions);
-        foreach (['find_related', 'archive_page', 'delete_page'] as $newTool) {
+        $this->assertCount(26, $toolDefinitions);
+        foreach (['find_related', 'list_external_shares', 'revoke_external_share', 'archive_page', 'delete_page'] as $newTool) {
             $this->assertContains($newTool, array_column($toolDefinitions, 'name'));
         }
         $this->assertContains('list_versions', array_column($toolDefinitions, 'name'));

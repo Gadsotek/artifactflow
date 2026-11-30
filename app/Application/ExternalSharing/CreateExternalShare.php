@@ -11,6 +11,7 @@ use App\Application\Mcp\McpEffectiveAuthority;
 use App\Application\Mcp\McpRequestContext;
 use App\Application\PageCatalog\DocxProcessorConfiguration;
 use App\Application\PageCatalog\PageAccess;
+use App\Application\PageCatalog\PageRelationReadModel;
 use App\Application\PageCatalog\PdfProcessorConfiguration;
 use App\Application\PageCatalog\XlsxProcessorConfiguration;
 use App\Domain\DomainRuleViolation;
@@ -40,6 +41,7 @@ final readonly class CreateExternalShare
         private PdfProcessorConfiguration $pdfConfiguration,
         private XlsxProcessorConfiguration $xlsxConfiguration,
         private DocxProcessorConfiguration $docxConfiguration,
+        private PageRelationReadModel $relations,
     ) {
     }
 
@@ -77,7 +79,7 @@ final readonly class CreateExternalShare
     ): IssuedExternalShare {
         $actorUid = ActorId::fromUser($actor);
 
-        return DB::transaction(function () use ($actorUid, $command, $forMcp): IssuedExternalShare {
+        return DB::transaction(function () use ($actor, $actorUid, $command, $forMcp): IssuedExternalShare {
             $page = $this->access->lockAndReauthorize(
                 $command->pageUid,
                 function (Page $lockedPage) use ($actorUid, $forMcp): void {
@@ -109,6 +111,9 @@ final readonly class CreateExternalShare
 
             if ($page->status === PageStatus::Archived) {
                 throw new DomainRuleViolation('Archived pages cannot be shared externally.');
+            }
+            if ($command->versionUid !== null && !$page->versions()->whereKey($command->versionUid)->exists()) {
+                throw new DomainRuleViolation('The selected share version is unavailable.');
             }
 
             if ($page->type === PageType::Pdf && !$this->pdfConfiguration->enabled()) {
@@ -147,6 +152,7 @@ final readonly class CreateExternalShare
 
             $share = ExternalShare::query()->forceCreate([
                 'page_uid' => $page->uid,
+                'pinned_version_uid' => $command->versionUid,
                 'secret_hash' => $generated->hash,
                 'mode' => $command->mode,
                 'expires_at' => $expiresAt,
@@ -160,6 +166,7 @@ final readonly class CreateExternalShare
                 'external_share_uid' => $share->uid,
                 'page_uid' => $page->uid,
                 'mode' => $share->mode->value,
+                'pinned_version_uid' => $share->pinned_version_uid,
                 'expires_at' => $share->expires_at?->toISOString(),
                 'created_by_user_uid' => $actorUid,
                 ...$this->mcpContext->auditMetadata(),
@@ -180,7 +187,12 @@ final readonly class CreateExternalShare
                 metadata: $payload,
             );
 
-            return new IssuedExternalShare($share, $generated->reveal());
+            $warnings = $page->status === PageStatus::Deprecated ? ['page_deprecated'] : [];
+            if ($forMcp && $this->relations->successor($actor, $page->uid) !== null) {
+                $warnings[] = 'page_superseded';
+            }
+
+            return new IssuedExternalShare($share, $generated->reveal(), $warnings);
         });
     }
 
