@@ -171,8 +171,8 @@ facts, and search projection; it does not rewrite the retained original or appen
 a version.
 
 Authenticated users with page access can download the exact original through a
-separate attachment-only purpose. External shares follow the latest version and
-render only the typed manifest. MCP `create_xlsx` and `replace_xlsx` require the
+separate attachment-only purpose. External shares render only the typed
+manifest of the live or pinned version. MCP `create_xlsx` and `replace_xlsx` require the
 normal create/update scope plus `mcp:upload`. An MCP content `read` requires an
 exact visible worksheet name plus a canonical uppercase A1 range of at most
 1,000 cells, returns a response-size-checked typed selection, and reports whether

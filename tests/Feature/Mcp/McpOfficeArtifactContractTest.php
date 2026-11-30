@@ -49,6 +49,7 @@ final class McpOfficeArtifactContractTest extends McpTestCase
         $created = $this->successfulToolPayload($this->callTool($token, 'create_xlsx', [
             'workspace_uid' => $workspace->uid,
             'title' => 'MCP Workbook',
+            'document_date' => '2024-06-17',
             'xlsx_base64' => base64_encode($first),
             'status' => PageStatus::Approved->value,
             'change_summary' => 'Create the first workbook.',
@@ -56,6 +57,7 @@ final class McpOfficeArtifactContractTest extends McpTestCase
         $page = Page::query()->whereKey($this->payloadString($created, 'uid'))->sole();
         $firstVersion = PageVersion::query()->whereKey($page->current_version_uid)->sole();
         $this->assertSame(1, $this->payloadArray($created, 'xlsx')['visible_sheet_count']);
+        $this->assertSame('2024-06-17', $created['document_date']);
 
         $missingSelection = $this->toolErrorPayload($this->callTool($token, 'read', [
             'page_uid' => $page->uid,
@@ -67,6 +69,17 @@ final class McpOfficeArtifactContractTest extends McpTestCase
             'include' => [],
         ]));
         $this->assertArrayNotHasKey('xlsx_selection', $metadataOnly);
+        $this->assertSame('Visible', data_get($metadataOnly, 'xlsx.sheets.0.name.data'));
+        $this->assertSame(1, data_get($metadataOnly, 'xlsx.sheets.0.row_extent'));
+
+        $sample = $this->successfulToolPayload($this->callTool($token, 'read', [
+            'page_uid' => $page->uid,
+            'include' => ['text'],
+            'untrusted_format' => 'declared',
+        ]));
+        $this->assertSame('Visible', data_get($sample, 'xlsx.sheets.0.name'));
+        $this->assertStringContainsString('A1 firstxlsxneedle', $this->payloadString($sample, 'extracted_text'));
+        $this->assertArrayNotHasKey('xlsx_selection', $sample);
 
         $read = $this->successfulToolPayload($this->callTool($token, 'read', [
             'page_uid' => $page->uid,
@@ -174,6 +187,7 @@ final class McpOfficeArtifactContractTest extends McpTestCase
     {
         Storage::fake('artifacts');
         $this->enableDocx();
+        $this->enablePassageSearch();
         $this->fakeDocxSequence(['firstdocxneedle', 'seconddocxneedle', 'restoreddocxneedle']);
         $owner = $this->createUser('DOCX MCP Owner', 'docx-mcp-owner@example.test');
         $service = $this->createServiceAccount('DOCX MCP Agent', 'docx-mcp-agent@example.test');
@@ -191,6 +205,7 @@ final class McpOfficeArtifactContractTest extends McpTestCase
         $created = $this->successfulToolPayload($this->callTool($token, 'create_docx', [
             'workspace_uid' => $workspace->uid,
             'title' => 'MCP Word Document',
+            'document_date' => '2024-06-18',
             'docx_base64' => base64_encode($first),
             'status' => PageStatus::Approved->value,
             'change_summary' => 'Create the first Word document.',
@@ -198,6 +213,7 @@ final class McpOfficeArtifactContractTest extends McpTestCase
         $page = Page::query()->whereKey($this->payloadString($created, 'uid'))->sole();
         $firstVersion = PageVersion::query()->whereKey($page->current_version_uid)->sole();
         $this->assertSame('indexed', $this->payloadArray($created, 'docx')['extraction_state']);
+        $this->assertSame('2024-06-18', $created['document_date']);
 
         $read = $this->successfulToolPayload($this->callTool($token, 'read', ['page_uid' => $page->uid]));
         $readJson = json_encode($read, JSON_THROW_ON_ERROR);
@@ -207,6 +223,13 @@ final class McpOfficeArtifactContractTest extends McpTestCase
         $this->assertStringNotContainsString('processor_profile', $readJson);
         $this->assertStringNotContainsString('storage_path', $readJson);
 
+        $textOnly = $this->successfulToolPayload($this->callTool($token, 'read', [
+            'page_uid' => $page->uid,
+            'include' => ['text'],
+        ]));
+        $this->assertSame($read['content'], $textOnly['extracted_text']);
+        $this->assertArrayNotHasKey('content', $textOnly);
+
         $search = $this->payloadList($this->successfulToolPayload($this->callTool($token, 'search', [
             'query' => 'firstdocxneedle',
             'type' => PageType::Docx->value,
@@ -215,6 +238,15 @@ final class McpOfficeArtifactContractTest extends McpTestCase
         $this->assertSame(1, data_get($search, '0.docx.page_count'));
         $this->assertSame('indexed', data_get($search, '0.docx.extraction_state'));
         $this->assertArrayNotHasKey('processor_profile', $this->payloadArray($search[0], 'docx'));
+
+        $passageQuery = ['query' => 'firstdocxneedle', 'type' => 'docx', 'untrusted_format' => 'declared'];
+        $passages = $this->payloadList($this->successfulToolPayload($this->callTool($token, 'search_passages', $passageQuery)), 'results');
+        $this->assertSame(['firstdocxneedle'], array_column($passages, 'excerpt'));
+        $this->assertSame($firstVersion->uid, $passages[0]['version_uid']);
+        $this->assertSame('extracted_text', data_get($passages, '0.source_locator.kind'));
+        $privateWorkspace = app(CreateSharedWorkspace::class)->handle($owner, 'Different token scope');
+        $otherToken = $this->issueToken($service, ['mcp:read', 'mcp:search'], workspaceUids: [$privateWorkspace->uid])->plainTextToken;
+        $this->assertSame([], $this->payloadList($this->successfulToolPayload($this->callTool($otherToken, 'search_passages', $passageQuery)), 'results'));
 
         $second = "PK\x03\x04private-docx-original-two";
         $replaced = $this->successfulToolPayload($this->callTool($token, 'replace_docx', [
@@ -227,6 +259,7 @@ final class McpOfficeArtifactContractTest extends McpTestCase
         $this->assertSame($second, Storage::disk('artifacts')->get(
             PageVersion::query()->whereKey($secondVersionUid)->sole()->content_storage_path,
         ));
+        $this->assertSame([], $this->payloadList($this->successfulToolPayload($this->callTool($token, 'search_passages', $passageQuery)), 'results'));
 
         $reverted = $this->successfulToolPayload($this->callTool($token, 'revert', [
             'page_uid' => $page->uid,

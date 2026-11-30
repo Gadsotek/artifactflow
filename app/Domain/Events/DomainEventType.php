@@ -35,6 +35,8 @@ enum DomainEventType: string
     case PageMarkedApproved = 'page.marked_approved';
     case PageMetadataUpdated = 'page.metadata.updated';
     case PageOwnershipTransferred = 'page.ownership.transferred';
+    case PageRelationDeclared = 'page.relation.declared';
+    case PageRelationReviewed = 'page.relation.reviewed';
     case PageDocxReprocessed = 'page.docx.reprocessed';
     case PagePdfReprocessed = 'page.pdf.reprocessed';
     case PageXlsxReprocessed = 'page.xlsx.reprocessed';

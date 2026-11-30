@@ -6,6 +6,7 @@ namespace App\Application\Mcp\Input;
 
 use App\Application\Mcp\McpReadSection;
 use App\Application\Mcp\McpToolArguments;
+use App\Application\Mcp\McpUntrustedFormat;
 use App\Domain\DomainRuleViolation;
 use App\Domain\PageCatalog\PageContentEncoding;
 
@@ -19,6 +20,8 @@ final readonly class McpReadInput
         public array $sections,
         public ?string $xlsxSheet,
         public ?string $xlsxRange,
+        public McpUntrustedFormat $untrustedFormat,
+        public ?string $versionUid,
     ) {
     }
 
@@ -58,6 +61,8 @@ final readonly class McpReadInput
             sections: $sections,
             xlsxSheet: $xlsxSheet,
             xlsxRange: $xlsxRange,
+            untrustedFormat: McpUntrustedFormat::fromArguments($arguments),
+            versionUid: $arguments->nullableString('version_uid'),
         );
     }
 

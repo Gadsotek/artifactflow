@@ -42,6 +42,7 @@ use App\Models\Page;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -81,6 +82,10 @@ final class PageController
         $pages = $filters->hasQuery()
             ? array_map(static fn (PageSearchResult $result): PageTreeItem => new PageTreeItem($result, 0, null), $window->results)
             : $this->hierarchyPresenter->arrange($user, $window->results, includeAncestorContext: true);
+        $pagination = new LengthAwarePaginator($pages, $window->totalCount, PageSearch::LIBRARY_PAGE_SIZE, $pageNumber, [
+            'path' => $request->url(),
+            'query' => [...$request->except('page'), 'workspace_uid' => $filters->workspaceUid],
+        ]);
         $taxonomy = $this->filterTaxonomy->forUser($user, $filters->workspaceUid);
         $provenance = $this->filterProvenance->forUser($user, $filters->workspaceUid);
 
@@ -95,9 +100,11 @@ final class PageController
             'filters' => $filters,
             'owners' => $this->pickerOptions->ownersFor($filterWorkspaceUids),
             'pages' => $pages,
-            'pageNumber' => $pageNumber,
-            'nextPageUrl' => $window->hasNext ? $request->fullUrlWithQuery(['page' => $pageNumber + 1]) : null,
-            'previousPageUrl' => $pageNumber > 1 ? $request->fullUrlWithQuery(['page' => $pageNumber - 1]) : null,
+            'pagination' => $pagination->onEachSide(1),
+            'allWorkspacesSearchUrl' => $pages === [] && $filters->hasQuery()
+                && $filters->workspaceUid !== PageSearchFilters::ALL_WORKSPACES
+                    ? $request->fullUrlWithQuery(['workspace_uid' => PageSearchFilters::ALL_WORKSPACES, 'page' => null])
+                    : null,
             'hasAdvancedFilters' => $filters->statuses !== PageSearchFilters::activeStatuses()
                 || $filters->categoryUids !== [] || $filters->tagUids !== [] || $filters->ownerUserUid !== null
                 || $filters->aiProviders !== [] || $filters->aiModelIds !== [] || $filters->aiModelQuery !== null,
@@ -220,8 +227,14 @@ final class PageController
         return redirect()->route('pages.show', $page);
     }
 
-    public function show(Request $request, Page $page, \App\Application\PageCatalog\PersonalPageState $personalState): View
-    {
+    public function show(
+        Request $request,
+        Page $page,
+        \App\Application\PageCatalog\PersonalPageState $personalState,
+        \App\Application\PageCatalog\PageRelationReadModel $relations,
+        \App\Application\PageCatalog\PageRelationReviewQueue $relationQueue,
+        \App\Application\PageCatalog\PageHubs $hubs
+    ): View {
         $user = $this->authenticatedUser($request);
         $this->access->ensureCanView($user, $page);
         $personalState->recordVisit($user, $page);
@@ -229,6 +242,9 @@ final class PageController
         return view('pages.show', [
             ...$this->pageDetailViewData->forPage($user, $page),
             'isFavorite' => $personalState->isFavorite($user, $page),
+            'pageSuccessor' => $relations->successor($user, $page->uid),
+            'pageRelations' => $relationQueue->onPage($user, $page),
+            'canChangeHub' => $hubs->canChange($user, $page),
         ]);
     }
 
@@ -255,6 +271,7 @@ final class PageController
             aiModelIds: $this->stringListFrom($request, 'ai_model_ids', 50),
             aiModelQuery: $this->nullableString($request, 'ai_model_query'),
             provenanceScope: $provenanceScope,
+            includeDescendants: $this->nullableString($request, 'q') !== null,
         );
     }
 

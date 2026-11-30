@@ -16,6 +16,8 @@ final readonly class UpdatePageContentCommand
         public ?string $baseVersionUid = null,
         public ?VersionProvenanceInput $provenance = null,
         public ?string $changeSummary = null,
+        /** @var list<PageRelationDeclaration> */
+        public array $relations = [],
     ) {
     }
 }

@@ -25,6 +25,7 @@ final readonly class McpCreateDocxTool
         private McpDocxVersionPayload $docxPayload,
         private McpToolErrorMapper $errors,
         private McpStoredProvenancePayload $storedProvenance,
+        private McpRelatedPages $related,
     ) {
     }
 
@@ -32,13 +33,13 @@ final readonly class McpCreateDocxTool
     {
         return $this->errors->guard(function () use ($actor, $token, $input): McpToolResult {
             $this->access->ensureCanCreateInWorkspace($actor, $input->workspaceUid);
-            if (($input->categoryName !== null || $input->tags !== [])
+            if (($input->categoryName !== null || $input->tags !== [] || $input->relations !== [])
                 && !$token->hasScope(McpAccessTokenIssuer::SCOPE_ORGANIZE)) {
                 return McpToolResult::error(McpToolError::insufficientScope(
                     sprintf('The %s scope is required.', McpAccessTokenIssuer::SCOPE_ORGANIZE),
                 ));
             }
-            $page = $this->createPage->handle($actor, new CreatePageCommand(
+            $created = $this->createPage->create($actor, new CreatePageCommand(
                 workspaceUid: $input->workspaceUid,
                 type: PageType::Docx,
                 title: $input->title,
@@ -53,17 +54,23 @@ final readonly class McpCreateDocxTool
                 categoryName: $input->categoryName,
                 provenance: $input->provenance,
                 changeSummary: $input->changeSummary,
+                documentDate: $input->documentDate,
+                relations: $input->relations,
             ));
-            $version = $page->currentVersion()->sole();
+            $page = $created->page;
+            $version = $created->version;
             $docx = $this->docxPayload->facts($version);
             if ($docx === null) {
                 throw new DomainRuleViolation('DOCX processing facts are unavailable.');
             }
 
             return McpToolResult::success(new McpPageCreatedPayload(
-                page: $this->payload->forPage($page),
+                page: $this->payload->forPage($page, includeCategory: $input->untrustedFormat === McpUntrustedFormat::Declared),
                 currentVersionUid: $page->current_version_uid,
                 storedProvenance: $this->storedProvenance->forVersion($version),
+                related: $this->related->forWrite($actor, $token, $page, $version, $input->untrustedFormat, $input->includeRelated),
+                relations: $created->relations,
+                format: $input->untrustedFormat,
                 docx: $docx,
             ));
         }, authorizationResource: McpNotFoundResource::Workspace);

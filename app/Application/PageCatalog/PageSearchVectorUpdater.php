@@ -17,11 +17,6 @@ final class PageSearchVectorUpdater
         DB::update($this->refreshPageSql(), [$pageUid]);
     }
 
-    public function refreshWorkspace(string $workspaceUid): void
-    {
-        DB::update($this->refreshWorkspaceSql(), [$workspaceUid]);
-    }
-
     public function refreshAll(): void
     {
         DB::update($this->refreshAllSql());
@@ -30,11 +25,6 @@ final class PageSearchVectorUpdater
     private function refreshPageSql(): string
     {
         return $this->refreshSql('WHERE pages.uid = ?');
-    }
-
-    private function refreshWorkspaceSql(): string
-    {
-        return $this->refreshSql('WHERE pages.workspace_uid = ?');
     }
 
     private function refreshAllSql(): string
@@ -47,15 +37,17 @@ final class PageSearchVectorUpdater
         return sprintf(
             <<<'SQL'
             UPDATE pages
-            SET search_vector = %s
+            SET search_vector = %s, stemmed_search_vector = %s
             %s
             SQL,
-            $this->searchVectorExpressionSql(),
+            $this->searchVectorExpressionSql('simple'),
+            $this->searchVectorExpressionSql('english'),
             $whereClause,
         );
     }
 
-    private function searchVectorExpressionSql(): string
+    /** @param 'simple'|'english' $dictionary */
+    private function searchVectorExpressionSql(string $dictionary): string
     {
         $sql = <<<'SQL'
             (
@@ -70,16 +62,6 @@ final class PageSearchVectorUpdater
                     SELECT categories.name || ' ' || categories.slug
                     FROM categories
                     WHERE categories.uid = pages.category_uid
-                ), '')), 'B')
-                || setweight(to_tsvector('simple', coalesce((
-                    SELECT workspaces.name
-                    FROM workspaces
-                    WHERE workspaces.uid = pages.workspace_uid
-                ), '')), 'B')
-                || setweight(to_tsvector('simple', coalesce((
-                    SELECT users.name
-                    FROM users
-                    WHERE users.uid = pages.owner_user_uid
                 ), '')), 'B')
                 || setweight(to_tsvector('simple', coalesce(pages.description, '')), 'C')
                 || setweight(to_tsvector('simple', replace(pages.type::text, '_', ' ') || ' ' || pages.status::text), 'C')
@@ -111,6 +93,7 @@ final class PageSearchVectorUpdater
                     SELECT page_versions.source_text
                     FROM page_versions
                     WHERE page_versions.uid = pages.current_version_uid
+                      AND pages.type = 'markdown'
                 ), ''), __MAX_EXTRACTED_TEXT_SEARCH_CHARACTERS__)), 'D')
             )
             SQL;
@@ -119,10 +102,12 @@ final class PageSearchVectorUpdater
             [
                 '__MAX_EXTRACTED_TEXT_SEARCH_CHARACTERS__',
                 '__MAX_PROVENANCE_SEARCH_ENTRIES__',
+                "to_tsvector('simple',",
             ],
             [
                 (string) self::MAX_EXTRACTED_TEXT_SEARCH_CHARACTERS,
                 (string) self::MAX_PROVENANCE_SEARCH_ENTRIES,
+                "to_tsvector('" . $dictionary . "',",
             ],
             $sql,
         );

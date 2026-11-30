@@ -37,6 +37,7 @@ final class CreateCategoryTool extends ArtifactFlowTool
         return [
             'workspace_uid' => $schema->string()->required(),
             'name' => $schema->string()->required(),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
         ];
     }
 

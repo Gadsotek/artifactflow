@@ -9,6 +9,8 @@ use App\Application\Identity\ReparentWorkspace;
 use App\Application\Identity\ReparentWorkspaceCommand;
 use App\Application\Identity\WorkspaceContext;
 use App\Domain\Identity\WorkspaceRole;
+use App\Domain\PageCatalog\PageAccessMode;
+use App\Domain\PageCatalog\PageStatus;
 use App\Models\Page;
 use App\Models\User;
 use App\Models\Workspace;
@@ -88,6 +90,46 @@ final class NestedWorkspaceHttpTest extends TestCase
             ->assertSessionHas('status', 'Workspace hierarchy updated.');
 
         $this->assertNull($child->refresh()->parent_workspace_uid);
+    }
+
+    public function test_workspace_menu_counts_visible_active_artifacts_in_each_displayed_branch(): void
+    {
+        $owner = $this->createUser('Menu Owner', 'menu-owner@example.test');
+        $reader = $this->createUser('Menu Reader', 'menu-reader@example.test');
+        $create = app(CreateSharedWorkspace::class);
+        $root = $create->handle($owner, 'Visible root');
+        $child = $create->handle($owner, 'Visible child', $root->uid);
+        $grandchild = $create->handle($owner, 'Visible grandchild', $child->uid);
+        $hidden = $create->handle($owner, 'Private child', $root->uid, inheritsParentMemberships: false);
+        $standalone = $create->handle($owner, 'Directly accessible project', $hidden->uid);
+        $this->addMember($root, $reader, WorkspaceRole::Reader);
+        $this->addMember($standalone, $reader, WorkspaceRole::Reader);
+        $rootArtifact = ['workspace_uid' => $root->uid, 'owner_user_uid' => $owner->uid];
+        Page::factory()->count(2)->create($rootArtifact);
+        Page::factory()->create([...$rootArtifact, 'status' => PageStatus::Archived]);
+        Page::factory()->create([...$rootArtifact, 'access_mode' => PageAccessMode::Restricted]);
+        Page::factory()->create(['workspace_uid' => $child->uid, 'owner_user_uid' => $owner->uid]);
+        Page::factory()->create(['workspace_uid' => $grandchild->uid, 'owner_user_uid' => $owner->uid]);
+        Page::factory()->create(['workspace_uid' => $hidden->uid, 'owner_user_uid' => $owner->uid]);
+        Page::factory()->create(['workspace_uid' => $standalone->uid, 'owner_user_uid' => $owner->uid]);
+
+        foreach (['/dashboard', '/pages?workspace_uid=all'] as $url) {
+            $response = $this->actingAs($reader)->get($url)->assertOk()
+                ->assertSee('aria-label="Child workspaces in Visible root"', false)
+                ->assertDontSee($hidden->uid)
+                ->assertDontSee($hidden->name);
+
+            $document = new \DOMDocument();
+            @$document->loadHTML((string) $response->getContent());
+            $xpath = new \DOMXPath($document);
+            $standaloneNames = $xpath->query('//*[@data-workspace-depth="0"]/*[@data-workspace-name and text()="Directly accessible project"]');
+            $this->assertNotFalse($standaloneNames);
+            $this->assertCount(1, $standaloneNames);
+            $this->assertSame('4', $xpath->evaluate('normalize-space(//*[@data-workspace-label="Visible root"]/*[@data-workspace-page-count])'));
+            $this->assertSame('2', $xpath->evaluate('normalize-space(//*[@data-workspace-label="Visible child"]/*[@data-workspace-page-count])'));
+            $this->assertSame('1', $xpath->evaluate('normalize-space(//*[@data-workspace-label="Visible grandchild"]/*[@data-workspace-page-count])'));
+            $this->assertSame('1', $xpath->evaluate('normalize-space(//*[@data-workspace-label="Directly accessible project"]/*[@data-workspace-page-count])'));
+        }
     }
 
     public function test_inherited_member_can_switch_to_child_and_can_be_removed_at_that_boundary(): void

@@ -18,11 +18,16 @@ change the page's shared activity or update time.
 Open **Search or jump to** with its button or Cmd/Ctrl+K. Type part of a title,
 choose all accessible workspaces or one exact workspace, and use the arrow keys
 and Enter to open a result. Escape closes search. Search is limited to authorized
-page metadata; use the **Library** to search full content. The Library shows 25
-results at a time, keeps filters across pages, and offers additional filters
-under **More filters**. Remove an active filter with its chip to restart at the
-first page while keeping the other filters. A selected parent workspace does not
-include descendants.
+page metadata. Use **Library** to search full content across accessible
+workspaces, including child workspaces. The Library opens in **All accessible
+workspaces** from the main navigation. Use **Workspace** to narrow to one
+workspace's own pages. If a scoped search is empty, **Search all accessible
+workspaces** retries the same query and filters from the first page. The Library
+shows 25 results at a time, with a range, total, and numbered page links.
+Workspace badges count visible, non-archived artifacts held directly in each
+workspace. The **More filters** menu narrows the result list.
+Remove an active filter with its chip to restart at the first page while keeping
+the other filters.
 
 **New page** starts a separate page. **Add child page** explicitly preselects the
 current page as its parent. Page breadcrumbs and child links provide local

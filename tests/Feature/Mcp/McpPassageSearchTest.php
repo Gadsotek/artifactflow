@@ -54,6 +54,40 @@ final class McpPassageSearchTest extends McpTestCase
         self::assertSame($baseline, $this->catalog());
     }
 
+    public function test_discovery_cursor_reaches_passage_search_with_its_current_schema(): void
+    {
+        $this->enableIndex();
+        $default = $this->postJsonRpc($this->token, 'tools/list')->assertOk();
+        $defaultTools = $default->json('result.tools');
+        self::assertIsArray($defaultTools);
+        self::assertContains(self::TOOL, array_column($defaultTools, 'name'));
+        $first = $this->postMcp($this->token, [
+            'jsonrpc' => '2.0',
+            'id' => 'first-tools',
+            'method' => 'tools/list',
+            'params' => ['per_page' => 15, '_meta' => $this->modernMcpMetadata()],
+        ])->assertOk();
+        $firstTools = $first->json('result.tools');
+        $cursor = $first->json('result.nextCursor');
+        self::assertIsArray($firstTools);
+        self::assertIsString($cursor);
+        self::assertNotContains(self::TOOL, array_column($firstTools, 'name'));
+
+        $remaining = $this->postMcp($this->token, [
+            'jsonrpc' => '2.0',
+            'id' => 'next-tools',
+            'method' => 'tools/list',
+            'params' => ['cursor' => $cursor, 'per_page' => 15, '_meta' => $this->modernMcpMetadata()],
+        ])->assertOk();
+        $remainingTools = $remaining->json('result.tools');
+        self::assertIsArray($remainingTools);
+        $passages = collect($remainingTools)->firstWhere('name', self::TOOL);
+        self::assertIsArray($passages);
+        self::assertFalse(data_get($passages, 'inputSchema.additionalProperties'));
+        self::assertSame(3, data_get($passages, 'inputSchema.properties.max_per_page.default'));
+        self::assertSame(['wrapped', 'declared'], data_get($passages, 'inputSchema.properties.untrusted_format.enum'));
+    }
+
     public function test_hits_envelope_text_apply_live_filters_and_cite_the_exact_retained_version(): void
     {
         $this->enableIndex();
@@ -70,11 +104,18 @@ final class McpPassageSearchTest extends McpTestCase
         self::assertSame([(new McpUntrustedText('Purchasing'))->toWire()], $hit['heading_path']);
         self::assertSame((new McpUntrustedText('Hold the invoice until matched.'))->toWire(), $hit['excerpt']);
         self::assertFalse($hit['index_limited']);
+        self::assertSame(2, $hit['matched_term_count']);
+        $partial = $this->hits(['query' => 'zzqxvplonk invoice', 'page_uid' => $page->uid]);
+        self::assertSame([], $partial);
         $locator = $this->payloadArray($hit, 'source_locator');
         self::assertSame('markdown_source', $locator['kind']);
         self::assertSame(14, $locator['start_byte']);
         $path = route('pages.versions.show', ['page' => $page->uid, 'version' => $page->current_version_uid], absolute: false);
         self::assertSame(config()->string('app.url') . $path, $hit['citation_url']);
+        $compact = $this->hits(['query' => 'invoice matched', 'include_locator' => false]);
+        self::assertCount(1, $compact);
+        self::assertArrayNotHasKey('source_locator', $compact[0]);
+        self::assertSame($hit['citation_url'], $compact[0]['citation_url']);
         foreach (['workspace_uid', 'page_uid', 'category_uid', 'owner_user_uid'] as $filter) {
             self::assertSame([], $this->hits(['query' => 'invoice', $filter => (string) Str::ulid()]));
         }
@@ -128,7 +169,7 @@ final class McpPassageSearchTest extends McpTestCase
         self::assertCount(1, $result);
         self::assertSame($good->uid, $result[0]['page_uid']);
         $token = $this->issueToken($this->agent, ['mcp:search', 'mcp:read'], workspaceUids: [$this->workspace->uid])->plainTextToken;
-        self::assertSame(['results' => []], $this->successfulToolPayload($this->callTool($token, self::TOOL, ['query' => 'accounting', 'workspace_uid' => $other->uid])));
+        self::assertSame([], $this->payloadList($this->successfulToolPayload($this->callTool($token, self::TOOL, ['query' => 'accounting', 'workspace_uid' => $other->uid])), 'results'));
         $version = $good->currentVersion()->sole();
         Storage::disk('artifacts')->put($version->content_storage_path, 'A different file');
         self::assertSame([], $this->hits(['query' => 'accounting']));
@@ -219,13 +260,113 @@ final class McpPassageSearchTest extends McpTestCase
     public function test_query_and_filters_have_bounded_strict_input(): void
     {
         $this->enableIndex();
-        foreach ([[], ['query' => '  '], ['query' => str_repeat('x', 201)], ['limit' => '3'], ['limit' => 0], ['limit' => 11], ['status' => 'unknown'], ['status' => null], ['type' => '  '], ['type' => 'pdf'], ['page_uid' => 'invalid'], ['tag_uids' => 'invalid'], ['tag_uids' => ['invalid']], ['tag_uids' => array_fill(0, 101, (string) Str::ulid())]] as $index => $arguments) {
+        foreach ([[], ['query' => '  '], ['query' => str_repeat('x', 201)], ['limit' => '3'], ['limit' => 0], ['limit' => 11], ['status' => 'unknown'], ['status' => null], ['type' => '  '], ['type' => 'xlsx'], ['page_uid' => 'invalid'], ['tag_uids' => 'invalid'], ['tag_uids' => ['invalid']], ['tag_uids' => array_fill(0, 101, (string) Str::ulid())]] as $index => $arguments) {
             if ($index !== 0) {
                 $arguments += ['query' => 'rule'];
             }
             $error = $this->toolErrorPayload($this->callTool($this->token, self::TOOL, $arguments));
             self::assertSame('invalid_request', $error['type']);
         }
+    }
+
+    public function test_natural_language_ranking_diversifies_passages_and_preserves_exact_identifiers(): void
+    {
+        $this->enableIndex();
+        $best = $this->createPageWithApprovedStatus($this->owner, $this->workspace, 'Gap analysis', <<<'MARKDOWN'
+            # Accounting
+
+            Abacus 2024 gaps cover mandatory fields and unsupported settings.
+
+            ## Review
+
+            Abacus 2024 gaps affect field mappings.
+
+            ## Acceptance
+
+            Abacus 2024 gaps affect other fields.
+
+            ## Payment
+
+            Abacus 2024 gaps include missing fields.
+            MARKDOWN);
+        $best->forceFill(['document_date' => '2024-08-15'])->save();
+        $other = $this->createPageWithApprovedStatus($this->owner, $this->workspace, 'Broad mention', 'A gap appeared. The gap remains a gap.');
+        $this->createPageWithApprovedStatus($this->owner, $this->workspace, 'Close ID', 'BB-15990 ABACUS_EXPORT_GUIDE 2017.001');
+        $id = $this->createPageWithApprovedStatus($this->owner, $this->workspace, 'Exact ID', 'Reference BB-1599, ABACUS_EXPORT_GUID and 2017.00.');
+
+        $query = 'Abacus 2024 gap missing fields what billbox does not support';
+        $hits = $this->hits(['query' => $query, 'limit' => 10]);
+        self::assertSame($best->uid, $hits[0]['page_uid']);
+        self::assertSame(3, count(array_keys(array_column($hits, 'page_uid'), $best->uid, true)));
+        self::assertNotContains($other->uid, array_column($hits, 'page_uid'));
+        $lowSignal = $this->successfulToolPayload($this->callTool($this->token, self::TOOL, [
+            'query' => 'zzqxvplonk gap the',
+        ]));
+        self::assertSame(2, $lowSignal['query_term_count']);
+        self::assertSame([], $this->payloadList($lowSignal, 'results'));
+        self::assertSame('2024-08-15', $hits[0]['document_date']);
+        self::assertSame($this->workspace->uid, $hits[0]['workspace_uid']);
+        self::assertSame(['Catalog'], array_column($this->payloadList($hits[0], 'workspace_path'), 'data'));
+
+        $compact = $this->successfulToolPayload($this->callTool($this->token, self::TOOL, [
+            'query' => $query, 'page_uid' => $best->uid, 'limit' => 10, 'max_per_page' => 10, 'untrusted_format' => 'declared',
+        ]));
+        self::assertSame('declared', $compact['untrusted_format']);
+        self::assertStringContainsString('Abacus', $this->payloadString($this->payloadList($compact, 'results')[0], 'excerpt'));
+        self::assertGreaterThan(3, count($this->payloadList($compact, 'results')));
+        $untrusted = $this->payloadArray($compact, 'untrusted');
+        self::assertIsArray($untrusted['fields']);
+        self::assertContains('results[].excerpt', $untrusted['fields']);
+        foreach (['BB-1599', 'ABACUS_EXPORT_GUID', '2017.00'] as $identifier) {
+            self::assertSame([$id->uid], array_column($this->hits(['query' => $identifier]), 'page_uid'));
+        }
+        self::assertSame([], $this->hits(['query' => 'what does the']));
+        foreach ([['unexpected' => 1], ['max_per_page' => 0], ['max_per_page' => '3'], ['untrusted_format' => 'invalid']] as $invalid) {
+            self::assertSame('invalid_request', $this->toolErrorPayload($this->callTool($this->token, self::TOOL, ['query' => 'Abacus', ...$invalid]))['type']);
+        }
+    }
+
+    public function test_topic_in_page_title_outweighs_one_extra_match_in_a_passing_reference(): void
+    {
+        $this->enableIndex();
+        $mention = $this->createPageWithApprovedStatus(
+            $this->owner,
+            $this->workspace,
+            'Abacus discovery form field audit',
+            "# Findings\n\nBillbox records the missing fields. See the Abacus gap report from 2024."
+        );
+        $topic = $this->createPageWithApprovedStatus(
+            $this->owner,
+            $this->workspace,
+            'Abacus 2024 gap analysis',
+            "# Findings\n\nAbacus 2024 gaps include missing fields."
+        );
+
+        $hits = $this->hits(['query' => 'Abacus 2024 gap missing fields what billbox does not support']);
+        self::assertSame([$topic->uid, $mention->uid], array_column($hits, 'page_uid'));
+        self::assertSame([5, 6], array_column($hits, 'matched_term_count'));
+    }
+
+    public function test_diversified_passages_fill_the_first_batch_without_reranking_a_crowded_page(): void
+    {
+        $this->enableIndex();
+        $source = '';
+        for ($section = 1; $section <= 36; $section++) {
+            $source .= "## Allocation rule {$section}\n\nAllocation is mandatory.\n\n";
+        }
+        $first = $this->createPageWithApprovedStatus($this->owner, $this->workspace, 'Finance notes', "# Notes\n\nAllocation follows approval.");
+        $second = $this->createPageWithApprovedStatus($this->owner, $this->workspace, 'Review notes', "# Review\n\nAllocation follows approval.");
+        $crowded = $this->createPageWithApprovedStatus($this->owner, $this->workspace, 'Allocation plan', $source);
+        $rankQueries = 0;
+        DB::connection()->beforeExecuting(static function (string $sql) use (&$rankQueries): void {
+            if (str_contains($sql, 'ts_rank(p.stemmed_search_vector')) {
+                $rankQueries++;
+            }
+        });
+
+        $hits = $this->hits(['query' => 'allocation', 'limit' => 3, 'max_per_page' => 1]);
+        self::assertEqualsCanonicalizing([$crowded->uid, $first->uid, $second->uid], array_column($hits, 'page_uid'));
+        self::assertSame(1, $rankQueries);
     }
 
     /** @return list<mixed> */

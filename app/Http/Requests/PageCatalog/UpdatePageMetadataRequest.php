@@ -25,6 +25,7 @@ final class UpdatePageMetadataRequest extends AppFormRequest
             'parent_page_uid' => ['nullable', 'ulid'],
             'owner_user_uid' => ['required', 'ulid'],
             'tags' => ['nullable', 'string', new StorableText(), 'max:1000'],
+            'hub' => ['sometimes', 'required', 'in:none,workspace,category'],
         ];
     }
 

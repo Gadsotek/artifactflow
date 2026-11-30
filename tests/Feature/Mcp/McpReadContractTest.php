@@ -155,6 +155,43 @@ final class McpReadContractTest extends McpTestCase
         $this->assertArrayNotHasKey('provenance', $payload);
     }
 
+    public function test_text_only_reads_return_the_indexed_text_without_opening_retained_html(): void
+    {
+        Storage::fake('artifacts');
+        $owner = $this->createUser('Text Read Owner', 'text-read-owner@example.test');
+        $agent = $this->createServiceAccount('Text Read Agent', 'text-read-agent@example.test');
+        $workspace = app(CreateSharedWorkspace::class)->handle($owner, 'Text Read Team');
+        $this->addMember($workspace, $agent, WorkspaceRole::Reader);
+        $page = $this->createPageWithApprovedStatus(
+            actor: $owner,
+            workspace: $workspace,
+            title: 'Text read artifact',
+            content: '<!doctype html><html><head><style>.sample { color: green; }</style></head><body><h1>Decision record</h1></body></html>',
+            type: PageType::HtmlArtifact,
+        );
+        $token = $this->issueToken($agent, [McpAccessTokenIssuer::SCOPE_READ])->plainTextToken;
+        $full = $this->successfulToolPayload($this->callTool($token, 'read', ['page_uid' => $page->uid]));
+
+        /** @var \Illuminate\Filesystem\FilesystemAdapter&\Mockery\MockInterface $disk */
+        $disk = \Mockery::spy(Storage::disk('artifacts'));
+        Storage::set('artifacts', $disk);
+
+        $arguments = ['page_uid' => $page->uid, 'include' => ['text']];
+        $text = $this->successfulToolPayload($this->callTool($token, 'read', $arguments));
+        $this->assertSame($page->current_version_uid, $text['current_version_uid']);
+        $this->assertSame($full['extracted_text'], $text['extracted_text']);
+        $envelope = $this->payloadArray($text, 'extracted_text');
+        $this->assertStringContainsString('Decision record', $this->payloadString($envelope, 'data'));
+        $this->assertStringNotContainsString('color: green', $this->payloadString($envelope, 'data'));
+        $this->assertArrayNotHasKey('content', $text);
+        $this->assertArrayNotHasKey('provenance', $text);
+        $disk->shouldNotHaveReceived('readStream');
+
+        $page->forceFill(['access_mode' => PageAccessMode::Restricted])->save();
+        app(PageAccess::class)->flushCache();
+        $this->assertSame('not_found', $this->toolErrorPayload($this->callTool($token, 'read', $arguments))['type']);
+    }
+
     public function test_read_can_return_provenance_without_loading_content(): void
     {
         Storage::fake('artifacts');
@@ -241,7 +278,7 @@ final class McpReadContractTest extends McpTestCase
         app(PageAccess::class)->flushCache();
         $token = $this->issueToken($service, [McpAccessTokenIssuer::SCOPE_READ])->plainTextToken;
 
-        foreach ([null, [], ['content'], ['provenance'], ['content', 'provenance']] as $include) {
+        foreach ([null, [], ['content'], ['provenance'], ['text'], ['text', 'provenance'], ['content', 'provenance']] as $include) {
             $arguments = ['page_uid' => $child->uid];
 
             if ($include !== null) {

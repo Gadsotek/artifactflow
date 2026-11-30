@@ -50,6 +50,7 @@ final class ReplaceImageTool extends ArtifactFlowTool
                 ->description('Required concise summary of what changed in this image version, up to 255 characters.')
                 ->required(),
             'provenance' => $this->provenanceSchema->make($schema),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
         ];
     }
 

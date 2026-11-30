@@ -36,6 +36,18 @@ final class PageTextExtractorTest extends TestCase
         $this->assertStringNotContainsString('â–', $text);
     }
 
+    public function test_retrieval_text_separates_html_blocks_and_cells_and_omits_hidden_content(): void
+    {
+        $text = $this->extractor->extract(PageType::HtmlArtifact, '<!doctype html><html><body>'
+            . '<p>Introduction<br>second line</p><table><tr><th>Col A</th><th>Col B</th></tr>'
+            . '<tr><td>Rowfizz 1</td><td>Rowfizz 2</td></tr></table>'
+            . '<p hidden>hidden alpha</p><div aria-hidden="true">hidden beta</div>'
+            . '<div style="DISPLAY: none !important">hidden gamma</div><template>hidden delta</template>'
+            . '<p><img alt="Reconciliation chart"></p></body></html>');
+
+        $this->assertSame("Introduction\nsecond line\nCol A\tCol B\nRowfizz 1\tRowfizz 2\nReconciliation chart", $text);
+    }
+
     public function test_markdown_extraction_does_not_truncate_at_a_literal_close_tag(): void
     {
         // A literal </data> (or any </tag>) in the Markdown body must not swallow the

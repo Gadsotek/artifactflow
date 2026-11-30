@@ -22,12 +22,15 @@ final readonly class UnarchivePage
     /**
      * @throws AuthorizationException
      */
-    public function handle(User $actor, UnarchivePageCommand $command): Page
+    public function handle(User $actor, UnarchivePageCommand $command, bool $forMcp = false): Page
     {
-        $page = PageFinder::requireByUid($command->pageUid);
+        $page = $forMcp ? Page::query()->find($command->pageUid) : PageFinder::requireByUid($command->pageUid);
+        if ($page === null) {
+            throw new AuthorizationException('You cannot unarchive this page.');
+        }
 
-        $authorize = function (Page $page) use ($actor): void {
-            if (!$this->access->canArchive($actor, $page)) {
+        $authorize = function (Page $page) use ($actor, $forMcp): void {
+            if (!($forMcp ? $this->access->canManageOwnedPageViaMcp($actor, $page) : $this->access->canArchive($actor, $page))) {
                 throw new AuthorizationException('You cannot unarchive this page.');
             }
         };
@@ -49,6 +52,11 @@ final readonly class UnarchivePage
             eventType: DomainEventType::PageUnarchived,
             summary: 'Page unarchived.',
             authorize: $authorize,
+            ensureTransitionAllowed: static function (Page $page): void {
+                if ($page->status !== PageStatus::Archived) {
+                    throw new DomainRuleViolation('Only archived pages can be unarchived.');
+                }
+            },
         );
     }
 }

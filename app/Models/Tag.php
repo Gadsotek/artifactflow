@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $name
  * @property string $slug
  * @property string $created_by_user_uid
+ * @property string|null $authority_workspace_uid
  */
 final class Tag extends Model
 {
@@ -26,5 +27,6 @@ final class Tag extends Model
         'name',
         'slug',
         'created_by_user_uid',
+        'authority_workspace_uid',
     ];
 }

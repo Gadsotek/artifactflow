@@ -235,7 +235,7 @@ final class WorkspaceSettingsTest extends TestCase
         $this->assertSame('Delivery Platform', $workspace->refresh()->name);
     }
 
-    public function test_rename_still_refreshes_page_search_vectors_after_commit(): void
+    public function test_workspace_rename_does_not_reindex_page_content(): void
     {
         Storage::fake('artifacts');
 
@@ -250,24 +250,15 @@ final class WorkspaceSettingsTest extends TestCase
             content: '# Release Notes' . PHP_EOL . PHP_EOL . 'Body text.',
         ));
 
-        // The workspace name is part of every page's search vector. Before the
-        // rename the new, unique name matches nothing.
         $this->actingAs($admin)
             ->get('/pages?workspace_uid=all&q=Frontierdelivery')
             ->assertOk()
             ->assertSee('No pages found');
 
-        // Capture the transaction depth at which the workspace-wide search-vector
-        // rebuild runs. This proves the refresh is deferred OUT of the rename
-        // transaction (the point of the lock-order fix), not merely that it still
-        // happens. Under RefreshDatabase the base level is 1; the rename's own
-        // DB::transaction nests to 2, so an in-transaction refresh would run at 2
-        // while the deferred afterCommit refresh runs back at the base level.
-        $baseLevel = DB::transactionLevel();
-        $refreshLevels = [];
-        DB::listen(static function (QueryExecuted $query) use (&$refreshLevels): void {
-            if (str_contains($query->sql, 'SET search_vector') && str_contains($query->sql, 'workspace_uid')) {
-                $refreshLevels[] = DB::transactionLevel();
+        $searchRefreshes = [];
+        DB::listen(static function (QueryExecuted $query) use (&$searchRefreshes): void {
+            if (str_contains($query->sql, 'SET search_vector')) {
+                $searchRefreshes[] = $query->sql;
             }
         });
 
@@ -278,19 +269,12 @@ final class WorkspaceSettingsTest extends TestCase
             allowEditorPageSharing: true,
         ));
 
-        $this->assertNotEmpty($refreshLevels, 'The workspace search-vector refresh did not run.');
-        foreach ($refreshLevels as $level) {
-            $this->assertSame(
-                $baseLevel,
-                $level,
-                'Search-vector refresh must run after commit, not inside the rename transaction.',
-            );
-        }
-
-        // The deferred refresh must still re-index the workspace's pages under the
-        // new name.
+        $this->assertSame([], $searchRefreshes);
         $this->actingAs($admin)
             ->get('/pages?workspace_uid=all&q=Frontierdelivery')
+            ->assertOk()
+            ->assertSee('No pages found');
+        $this->get('/pages?workspace_uid=all&q=Release')
             ->assertOk()
             ->assertSee('Release Notes');
     }

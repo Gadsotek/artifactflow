@@ -47,7 +47,7 @@ final class McpPassagePolicyConcurrencyTest extends McpTestCase
         $blocked = false;
         try {
             DB::listen(static function (QueryExecuted $statement) use ($competitor, $settings, $disable, &$attempted, &$blocked): void {
-                if (!$attempted && str_contains($statement->sql, 'ts_rank_cd')) {
+                if (!$attempted && str_contains($statement->sql, 'ts_rank(p.stemmed_search_vector')) {
                     $attempted = true;
                     try {
                         $competitor->table('installation_settings')->where('uid', $settings->uid)->update($disable);

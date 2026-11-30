@@ -25,6 +25,104 @@ use Illuminate\Support\Facades\Storage;
 
 final class McpWriteContractTest extends McpTestCase
 {
+    public function test_declared_write_responses_keep_provenance_and_category_fields_consistent(): void
+    {
+        Storage::fake('artifacts');
+        $owner = $this->createServiceAccount('Format editor', 'format-editor@example.test');
+        $workspace = app(CreateSharedWorkspace::class)->handle($owner, 'Format work');
+        $token = $this->issueToken($owner, ['mcp:create', 'mcp:update', 'mcp:organize'])->plainTextToken;
+        $provenance = ['producers' => [[
+            'kind' => 'software',
+            'name' => 'Report builder',
+            'version' => '2.0',
+            'references' => [['kind' => 'conversation', 'ref' => 'ref-23']],
+        ]]];
+        $created = $this->successfulToolPayload($this->callTool($token, 'create', [
+            'workspace_uid' => $workspace->uid,
+            'title' => 'Format report',
+            'type' => 'markdown',
+            'content' => '# Original',
+            'change_summary' => 'Save the original report.',
+            'category_name' => 'Reports',
+            'provenance' => $provenance,
+            'untrusted_format' => 'declared',
+        ]));
+        $pageUid = $this->payloadString($created, 'uid');
+        self::assertSame('Reports', $created['category'] ?? null);
+        self::assertSame('Report builder', data_get($created, 'stored_provenance.direct_version_producers.0.name'));
+        self::assertSame('ref-23', data_get($created, 'stored_provenance.direct_version_producers.0.references.0.ref'));
+        $untrustedFields = data_get($created, 'untrusted.fields');
+        self::assertIsArray($untrustedFields);
+        self::assertContains('category', $untrustedFields);
+        self::assertContains('stored_provenance.direct_version_producers[].references[].ref', $untrustedFields);
+
+        $organized = $this->successfulToolPayload($this->callTool($token, 'organize', [
+            'page_uid' => $pageUid,
+            'expected_metadata_revision' => $created['metadata_revision'],
+            'category_uid' => null,
+            'untrusted_format' => 'declared',
+        ]));
+        self::assertArrayHasKey('category', $organized);
+        self::assertNull($organized['category']);
+
+        $arguments = [
+            'page_uid' => $pageUid,
+            'base_version_uid' => $created['current_version_uid'],
+            'content' => '# Revised',
+            'change_summary' => 'Revise the report.',
+            'provenance' => $provenance,
+        ];
+        $invalid = $this->toolErrorPayload($this->callTool($token, 'update', [...$arguments, 'untrusted_format' => 'other']));
+        self::assertSame('invalid_request', $invalid['type']);
+        $updated = $this->successfulToolPayload($this->callTool($token, 'update', [...$arguments, 'untrusted_format' => 'declared']));
+        self::assertSame('declared', $updated['untrusted_format']);
+        self::assertSame('Report builder', data_get($updated, 'stored_provenance.direct_version_producers.0.name'));
+        $updatedUntrustedFields = data_get($updated, 'untrusted.fields');
+        self::assertIsArray($updatedUntrustedFields);
+        self::assertContains('stored_provenance.direct_version_producers[].name', $updatedUntrustedFields);
+
+        $reverted = $this->successfulToolPayload($this->callTool($token, 'revert', [
+            'page_uid' => $pageUid,
+            'base_version_uid' => $updated['current_version_uid'],
+            'change_summary' => 'Restore the original report.',
+            'untrusted_format' => 'declared',
+        ]));
+        self::assertSame('declared', $reverted['untrusted_format']);
+        self::assertSame([], data_get($reverted, 'untrusted.fields'));
+        self::assertSame($created['current_version_uid'], $reverted['restored_from_version_uid']);
+
+        $default = $this->successfulToolPayload($this->callTool($token, 'update', [
+            ...$arguments, 'base_version_uid' => $reverted['current_version_uid'],
+        ]));
+        self::assertArrayNotHasKey('untrusted_format', $default);
+        self::assertSame('Report builder', data_get($default, 'stored_provenance.direct_version_producers.0.name.data'));
+    }
+
+    public function test_html_fragment_is_saved_verbatim_as_an_html_artifact(): void
+    {
+        Storage::fake('artifacts');
+        $owner = $this->createServiceAccount('Fragment editor', 'fragment-editor@example.test');
+        $workspace = app(CreateSharedWorkspace::class)->handle($owner, 'Fragment work');
+        $token = $this->issueToken($owner, ['mcp:create', 'mcp:read'])->plainTextToken;
+        $fragment = '<section><h2>Control totals</h2><p>Check these before export.</p></section>';
+        $arguments = [
+            'workspace_uid' => $workspace->uid,
+            'title' => 'Fragmented report',
+            'type' => 'html_artifact',
+            'content' => $fragment,
+            'change_summary' => 'Save the report fragment.',
+        ];
+
+        $page = $this->successfulToolPayload($this->callTool($token, 'create', $arguments));
+        $read = $this->successfulToolPayload($this->callTool($token, 'read', ['page_uid' => $page['uid']]));
+        $this->assertSame($fragment, data_get($read, 'content.data'));
+
+        $foreign = $this->toolErrorPayload($this->callTool($token, 'create', [
+            ...$arguments, 'content' => '<svg xmlns="http://www.w3.org/2000/svg"><text>Standalone SVG</text></svg>',
+        ]));
+        $this->assertSame('invalid_request', $foreign['type']);
+    }
+
     public function test_create_uses_existing_scanner_blocks_secrets_and_records_advisory_warnings(): void
     {
         Storage::fake('artifacts');
@@ -33,7 +131,7 @@ final class McpWriteContractTest extends McpTestCase
         $service = $this->createServiceAccount('Create Agent', 'create-agent@example.test');
         $workspace = app(CreateSharedWorkspace::class)->handle($owner, 'Create Team');
         $this->addMember($workspace, $service, WorkspaceRole::Editor);
-        $token = $this->issueToken($service, ['mcp:create', 'mcp:read', 'mcp:search'])->plainTextToken;
+        $token = $this->issueToken($service, ['mcp:create', 'mcp:read', 'mcp:search', 'mcp:update'])->plainTextToken;
 
         $blocked = $this->toolErrorPayload($this->callTool($token, 'create', [
             'workspace_uid' => $workspace->uid,
@@ -59,6 +157,7 @@ final class McpWriteContractTest extends McpTestCase
 
         $this->assertSame('warnings', $warningVersion->scan_status->value);
         $this->assertSame('inline_script', $warningVersion->scan_findings[0]['code'] ?? null);
+        $this->assertSame(['inline_script'], $warningCreated['warnings']);
         $this->assertSame(1, DomainEvent::query()->where('event_type', 'page.security_warnings.recorded')->count());
 
         $descriptionInjection = $this->toolErrorPayload($this->callTool($token, 'create', [
@@ -548,6 +647,9 @@ final class McpWriteContractTest extends McpTestCase
         $version = PageVersion::query()->whereKey($this->payloadString($updated, 'version_uid'))->sole();
 
         $this->assertSame(PageVersionSource::Mcp, $version->source);
+        $this->assertSame('draft', $updated['status']);
+        $this->assertFalse($updated['status_changed']);
+        $this->assertFalse($updated['content_unchanged']);
         $versionEvent = DomainEvent::query()
             ->where('event_type', 'page.version.created')
             ->where('payload->page_version_uid', $version->uid)
@@ -561,6 +663,20 @@ final class McpWriteContractTest extends McpTestCase
             ->sole();
         $this->assertSame($token->accessToken->uid, $versionAudit->metadata['mcp_access_token_uid']);
         $this->assertSame('agent-session-42', $versionAudit->metadata['mcp_agent_session_id']);
+
+        app(\App\Application\PageCatalog\MarkPageApproved::class)->handle(
+            $owner,
+            new \App\Application\PageCatalog\MarkPageApprovedCommand($page->uid),
+        );
+        $repeated = $this->successfulToolPayload($this->callTool($token->plainTextToken, 'update', [
+            'page_uid' => $page->uid,
+            'content' => '# MCP edit',
+            'base_version_uid' => $version->uid,
+            'change_summary' => 'Record provenance for matching content.',
+        ]));
+        $this->assertSame('draft', $repeated['status']);
+        $this->assertTrue($repeated['status_changed']);
+        $this->assertTrue($repeated['content_unchanged']);
     }
 
     public function test_revert_restores_the_previous_version_with_mcp_attribution(): void
@@ -598,6 +714,7 @@ final class McpWriteContractTest extends McpTestCase
         $content = $this->payloadArray($read, 'content');
 
         $this->assertSame($firstVersionUid, $reverted['restored_from_version_uid']);
+        $this->assertSame('draft', $reverted['status']);
         $this->assertSame(3, $revertedVersion->version_number);
         $this->assertSame(PageVersionSource::Restore, $revertedVersion->source);
         $this->assertStringContainsString('# Version one', $this->payloadString($content, 'data'));
@@ -606,6 +723,33 @@ final class McpWriteContractTest extends McpTestCase
             ->where('payload->mcp_access_token_uid', McpAccessToken::query()->sole()->uid)
             ->where('payload->mcp_agent_session_id', 'revert-session')
             ->count());
+
+        $history = $this->successfulToolPayload($this->callTool($token, 'list_versions', [
+            'page_uid' => $page->uid, 'limit' => 2,
+        ]));
+        $this->assertSame([$revertedVersion->uid, $secondVersionUid], array_column($this->payloadList($history, 'versions'), 'uid'));
+        $this->assertSame('2', $history['next_cursor']);
+        $last = $this->successfulToolPayload($this->callTool($token, 'list_versions', [
+            'page_uid' => $page->uid, 'limit' => 2, 'cursor' => '2',
+        ]));
+        $this->assertSame([$firstVersionUid], array_column($this->payloadList($last, 'versions'), 'uid'));
+        $this->assertNull($last['next_cursor']);
+
+        $older = $this->successfulToolPayload($this->callTool($token, 'read', [
+            'page_uid' => $page->uid, 'version_uid' => $secondVersionUid,
+        ]));
+        $this->assertSame($revertedVersion->uid, $older['current_version_uid']);
+        $this->assertSame($secondVersionUid, $older['version_uid']);
+        $this->assertSame('# Bad version', data_get($older, 'content.data'));
+
+        $targeted = $this->successfulToolPayload($this->callTool($token, 'revert', [
+            'page_uid' => $page->uid,
+            'base_version_uid' => $revertedVersion->uid,
+            'version_uid' => $firstVersionUid,
+            'change_summary' => 'Restore the initial version by UID.',
+        ]));
+        $this->assertSame($firstVersionUid, $targeted['restored_from_version_uid']);
+        $this->assertSame(4, $page->versions()->count());
     }
 
     public function test_mutating_mcp_tools_are_rate_limited_per_principal_across_tokens(): void

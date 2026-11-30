@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Application\Provenance\VersionGrounding;
 use App\Application\Provenance\VersionProvenanceRules;
 use App\Domain\Provenance\ExternalReferenceKind;
 use App\Domain\Provenance\ProducerKind;
@@ -30,7 +31,7 @@ final readonly class McpProvenanceSchema
 
         $producer = $schema->object([
             'kind' => $schema->string()->enum(ProducerKind::class)->required(),
-            'name' => $schema->string()->description('Required for software; optional for a human.'),
+            'name' => $schema->string()->description('Required for software, optional for a human, and rejected for AI. Declare the client tool as a separate software producer.'),
             'version' => $schema->string()->description('Optional software version.'),
             'provider' => $schema->string()->description('Best-known AI provider name; an exact model ID is not required.'),
             'model_id' => $schema->string()
@@ -51,6 +52,13 @@ final readonly class McpProvenanceSchema
         ])->withoutAdditionalProperties();
 
         return $schema->object([
+            'based_on' => $schema->array()->max(8)->items($schema->object([
+                'kind' => $schema->string()->enum(VersionGrounding::KINDS)->required(),
+                'ref' => $schema->string()->max(191),
+                'version' => $schema->string()->max(120),
+                'date' => $schema->string()->format('date'),
+            ])->withoutAdditionalProperties()),
+            'verified_at' => $schema->string()->format('date')->description('Date when the declared sources were last checked.'),
             'producers' => $schema->array()
                 ->items($producer)
                 ->max(VersionProvenanceRules::MAX_PRODUCERS),

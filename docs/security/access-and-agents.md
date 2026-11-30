@@ -16,7 +16,9 @@ Knowing an identifier never grants permission to use it.
 
 Workspace categories are discoverable to members. A page-only grant reveals
 the granted page's workspace and attached taxonomy, not unused categories or
-siblings. Tags are stored globally but discovered only through visible pages.
+siblings. Tags are discovered only through visible pages. Tag writes may
+reuse a visible identity or a tag the same principal created in the same
+workspace. A private collision creates a separate identity.
 Reader/Editor page grants may target registered humans; page Admin requires
 membership in the page workspace.
 
@@ -59,14 +61,24 @@ The existing rate limits remain required. See [production setup](../operations/p
 ## MCP authority and prompt injection
 
 Tokens intersect allowed operations, exact workspace scope, and live principal
-access. Workspace/page Admin is capped at Editor. MCP cannot administer
-workspaces, manage grants, archive, hard-delete, or transfer ownership.
+access. Workspace/page Admin is capped at Editor. Workspace administration,
+grant management, and ownership transfers require the browser interface.
 All-workspaces scope deliberately follows the principal's future live reach.
 
-Every present user-controlled or extracted string uses a field-level
-`artifactflow.untrusted_data` envelope. Absent optional values are omitted.
-Metadata-only reads still authorize, but skip payload access and make no claim
-that retained bytes are readable. Images can contain visual instructions; PDF
+The wrapped MCP format uses a field-level `artifactflow.untrusted_data`
+envelope for user-controlled and extracted strings. Wrapped page search places
+the warning at the response level and keeps the individual field markers.
+Clients can explicitly request the declared format on read, discovery, and
+supported authoring tools.
+It labels designated plain-text fields by path in a single response-level
+notice. Clients that extract individual values must carry the declaration
+with those values. Authoritative source content and typed binary-format
+payloads keep their envelopes. In declared mode, extracted text, worksheet
+names, and designated provenance text are listed among the untrusted
+fields. Absent optional values
+are omitted.
+Metadata-only reads still authorize. Excel metadata reads visible sheet details
+from the validated manifest. Images can contain visual instructions. PDF
 text can include invisible material. Framing is advisory and prompt injection
 remains a client risk.
 
@@ -91,6 +103,13 @@ MCP share creation requires `mcp:share`, exact scope, ownership, live edit
 authority, and the workspace's editor-sharing setting. It grants no inventory,
 revoke, or access-management authority. The once-returned URL is a bearer
 secret and must not enter artifacts, prompts, traces, or logs.
+
+Archive and restoration require `mcp:archive`, ownership, live edit authority,
+and explicit confirmation. Permanent deletion requires `mcp:delete` and a
+separate browser approval from a human workspace administrator. Each approval
+expires ten minutes after issue and binds the exact token, page, status,
+workspace, metadata/access revisions, and current version. The deletion
+transaction rechecks the approver and consumes the request with the page.
 
 ## Provenance and external references
 

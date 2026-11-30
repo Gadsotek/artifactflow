@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Application\Mcp;
 
 use App\Application\Mcp\Output\McpXlsxFactsView;
-use App\Application\Mcp\Output\McpXlsxSelectionView;
 use App\Application\PageCatalog\XlsxManifestContentReader;
 use App\Models\PageVersion;
 use App\Models\XlsxVersionFact;
@@ -38,15 +37,8 @@ final readonly class McpXlsxVersionPayload
         );
     }
 
-    public function selection(
-        PageVersion $version,
-        string $sheetName,
-        string $range,
-    ): ?McpXlsxSelectionView {
-        $manifest = $this->manifests->read($version);
-
-        return is_string($manifest)
-            ? McpXlsxSelectionView::fromJson($manifest, $sheetName, $range)
-            : null;
+    public function manifest(PageVersion $version): ?string
+    {
+        return $this->manifests->read($version);
     }
 }

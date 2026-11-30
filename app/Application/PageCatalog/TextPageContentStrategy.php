@@ -7,6 +7,7 @@ namespace App\Application\PageCatalog;
 use App\Application\Administration\InstallationLimitSettings;
 use App\Application\PassageRetrieval\PagePassageIndex;
 use App\Domain\DomainRuleViolation;
+use App\Domain\PageCatalog\HtmlArtifactSource;
 use App\Domain\PageCatalog\PageType;
 use App\Domain\PageCatalog\PageVersionSource;
 use App\Domain\PageCatalog\Security\BlockedPageContentException;
@@ -38,9 +39,9 @@ final readonly class TextPageContentStrategy implements PageContentStrategy
 
         if (
             $type === PageType::HtmlArtifact
-            && preg_match('/^\s*(?:<!doctype\s+html\b|<html\b)/i', $content) !== 1
+            && !HtmlArtifactSource::hasHtmlOpening($content)
         ) {
-            throw new DomainRuleViolation('HTML artifacts must start with an HTML document.');
+            throw new DomainRuleViolation('HTML artifacts must start with a document declaration or an HTML tag.');
         }
 
         $limit = match ($type) {
@@ -49,8 +50,13 @@ final readonly class TextPageContentStrategy implements PageContentStrategy
             default => throw new LogicException('Unsupported textual page type.'),
         };
 
-        if (strlen($content) > $limit) {
-            throw new DomainRuleViolation('Page content exceeds the configured size limit.');
+        $receivedBytes = strlen($content);
+        if ($receivedBytes > $limit) {
+            throw new DomainRuleViolation(sprintf(
+                'Page content exceeds the configured size limit of %d bytes. Received %d bytes.',
+                $limit,
+                $receivedBytes,
+            ));
         }
 
         if ($type === PageType::Markdown) {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Mcp;
 
 use App\Application\Mcp\Input\McpSearchInput;
+
+use App\Application\Mcp\Output\McpHierarchyView;
 use App\Application\Mcp\Output\McpSearchPayload;
 use App\Application\Mcp\Output\McpSearchResultView;
 use App\Application\Mcp\Output\McpUntrustedText;
@@ -13,7 +15,9 @@ use App\Application\PageCatalog\PageSearch;
 use App\Application\PageCatalog\PageSearchFilters;
 use App\Application\PageCatalog\PageSearchResult;
 use App\Application\PageCatalog\PdfProcessorConfiguration;
+use App\Application\PageCatalog\TagVocabulary;
 use App\Application\PageCatalog\XlsxProcessorConfiguration;
+use App\Application\Provenance\VersionGrounding;
 use App\Domain\PageCatalog\PageStatus;
 use App\Domain\PageCatalog\PageType;
 use App\Models\McpAccessToken;
@@ -22,6 +26,7 @@ use App\Models\PageVersion;
 use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Str;
 
 /**
  * MCP search tool: full-text page search through the same PageSearch the
@@ -31,6 +36,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 final readonly class McpSearchTool
 {
     public function __construct(
+        private McpRelationDetailsPayload $relationDetails,
         private PageSearch $pageSearch,
         private McpPageHierarchy $hierarchy,
         private PdfProcessorConfiguration $pdfConfiguration,
@@ -38,12 +44,14 @@ final readonly class McpSearchTool
         private DocxProcessorConfiguration $docxConfiguration,
         private McpXlsxVersionPayload $xlsxPayload,
         private McpDocxVersionPayload $docxPayload,
+        private McpWorkspaceListing $workspaces,
+        private TagVocabulary $tags,
     ) {
     }
 
     public function handle(User $actor, McpAccessToken $token, McpSearchInput $input): McpToolResult
     {
-        $includeSnippet = $input->includeSnippet;
+        $includeSnippet = !$input->compact && $input->includeSnippet;
 
         if ($includeSnippet && !$token->hasScope(McpAccessTokenIssuer::SCOPE_READ)) {
             return McpToolResult::error(McpToolError::insufficientScope(
@@ -58,6 +66,7 @@ final readonly class McpSearchTool
                 ? PageStatus::cases()
                 : PageSearchFilters::activeStatuses());
         $categoryUid = $input->categoryUid;
+        $this->tags->ensureVisible($actor, $input->tagUids);
         $provider = $input->aiProvider;
         $type = $input->type;
 
@@ -107,13 +116,30 @@ final readonly class McpSearchTool
             aiModelQuery: $input->aiModelQuery,
             provenanceScope: $input->provenanceScope,
             excludedTypes: $excludedTypes,
+            includeDescendants: $input->includeDescendants,
+            documentDateFrom: $input->documentDateFrom,
+            documentDateTo: $input->documentDateTo,
+            documentDateAscending: $input->documentDateAscending,
+            categoryName: $input->categoryName,
+            tagNames: $input->tagNames,
+            matchAllTags: $input->matchAllTags,
+            preferredTagNames: $input->preferredTagNames,
+            includeSuperseded: $input->includeSuperseded,
+            relationState: $input->relationState,
         );
-        $results = $this->pageSearch->search(
+        $window = $this->pageSearch->countedWindow(
             actor: $actor,
             filters: $filters,
             includeSnippets: $includeSnippet,
+            offset: $input->offset,
+            limit: $input->limit,
+            includeMatchContext: true,
+            includeCatalogContext: !$input->compact,
+            fallbackToAnyTerms: true,
+            aliasQuery: McpSearchAliases::fallbackQuery($input->query, $input->queryAliases),
         );
-        $includeOfficeFacts = $token->hasScope(McpAccessTokenIssuer::SCOPE_READ);
+        $results = $window->results;
+        $includeOfficeFacts = !$input->compact && $token->hasScope(McpAccessTokenIssuer::SCOPE_READ);
 
         if ($includeOfficeFacts) {
             /** @var list<PageVersion> $officeVersions */
@@ -137,16 +163,23 @@ final readonly class McpSearchTool
             }
         }
 
-        $hierarchyByPageUid = $this->hierarchy->forPages(
+        $hierarchyByPageUid = $input->compact ? [] : $this->hierarchy->forPages(
             $actor,
             array_map(static fn (PageSearchResult $result): Page => $result->page, $results),
         );
+        $workspacePaths = $input->compact ? [] : $this->workspaces->pathsFor($actor, array_values(array_unique(array_map(
+            static fn (PageSearchResult $result): string => $result->page->workspace_uid,
+            $results,
+        ))));
 
         return McpToolResult::success(new McpSearchPayload(
             results: array_map(function (PageSearchResult $result) use (
                 $hierarchyByPageUid,
                 $includeOfficeFacts,
                 $includeSnippet,
+                $workspacePaths,
+                $input,
+                $actor,
             ): McpSearchResultView {
                 $page = $result->page;
                 $version = $page->currentVersion;
@@ -158,13 +191,22 @@ final readonly class McpSearchTool
                     status: $page->status->value,
                     currentVersionUid: $page->current_version_uid,
                     metadataRevision: $page->metadata_revision,
-                    tags: array_map(
+                    relations: $input->compact ? null : $this->relationDetails->forPage($actor, $page),
+                    grounding: VersionGrounding::forVersion($version),
+                    hubScope: !$input->compact && $page->is_hub ? $page->hub_scope : null,
+                    tags: array_values(array_map(
                         static fn (Tag $tag): McpUntrustedText => new McpUntrustedText($tag->name),
-                        array_values($page->tags->all()),
-                    ),
-                    hierarchy: $hierarchyByPageUid[$page->uid],
+                        $page->tags->sortBy('name')->values()->all(),
+                    )),
+                    hierarchy: $hierarchyByPageUid[$page->uid] ?? new McpHierarchyView(null, [], 0, 0),
                     updatedAt: $page->updated_at?->toISOString(),
+                    documentDate: $page->document_date?->toDateString(),
+                    workspace: $workspacePaths[$page->workspace_uid] ?? null,
                     snippet: $includeSnippet ? McpUntrustedText::fromNullable($result->snippet) : null,
+                    categoryName: !$input->compact && $page->category !== null ? new McpUntrustedText($page->category->name) : null,
+                    categoryUid: !$input->compact ? $page->category_uid : null,
+                    description: !$input->compact && $page->description !== null
+                        ? new McpUntrustedText(Str::limit($page->description, 180)) : null,
                     xlsx: $includeOfficeFacts
                         && $page->type === PageType::Xlsx
                         && $version instanceof PageVersion
@@ -177,6 +219,14 @@ final readonly class McpSearchTool
                             : null,
                 );
             }, $results),
+            totalCount: $window->totalCount,
+            offset: $input->offset,
+            format: $input->untrustedFormat,
+            compact: $input->compact,
+            matchMode: $input->query !== null && $window->totalCount > 0 ? $window->matchMode : null,
+            spellingHint: $window->spellingHint,
+            includeRevisions: $input->includeRevisions,
+            responseBudgetBytes: $input->responseBudgetBytes,
         ));
     }
 }

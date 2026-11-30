@@ -57,9 +57,13 @@
                             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/></svg>
                             <span>Favorites</span>
                         </a>
-                        <a class="af-nav-item {{ request()->routeIs('pages.index', 'pages.show') ? 'is-active' : '' }}" @if (request()->routeIs('pages.index', 'pages.show')) aria-current="page" @endif href="{{ route('pages.index') }}">
+                        <a class="af-nav-item {{ request()->routeIs('pages.index', 'pages.show') ? 'is-active' : '' }}" @if (request()->routeIs('pages.index', 'pages.show')) aria-current="page" @endif href="{{ route('pages.index', ['workspace_uid' => 'all']) }}">
                             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6a2 2 0 0 1-2-2V4c0-1.1.9-2 2-2Zm8 2v5h5M8 13h8M8 17h8"/></svg>
                             <span>Library</span>
+                        </a>
+                        <a class="af-nav-item {{ request()->routeIs('pages.relations.*') ? 'is-active' : '' }}" @if (request()->routeIs('pages.relations.*')) aria-current="page" @endif href="{{ route('pages.relations.index') }}">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+                            <span>Review queue</span>
                         </a>
                         <a class="af-nav-item {{ request()->routeIs('pages.create') ? 'is-active' : '' }}" @if (request()->routeIs('pages.create')) aria-current="page" @endif href="{{ $newPageUrl }}">
                             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>

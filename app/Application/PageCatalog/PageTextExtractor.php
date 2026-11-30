@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Application\PageCatalog;
 
+use App\Application\PassageRetrieval\HtmlSourceDocument;
 use App\Domain\PageCatalog\PageType;
-use DOMDocument;
+use Dom\Element;
+use Dom\HTMLDocument;
+use Dom\Node;
+use Dom\Text;
 use LogicException;
 
 final class PageTextExtractor
@@ -44,40 +48,53 @@ final class PageTextExtractor
 
     private function extractHtmlText(string $html): string
     {
-        // Strip script/style blocks and comments up front, tolerating unterminated
-        // ones (the `|$` branch). This prevents a malformed or unclosed construct in
-        // untrusted artifact HTML from swallowing the trailing document text once the
-        // lenient parser runs (which silently truncated extracted_text), and keeps
-        // script bodies out of the search index.
-        $stripped = preg_replace(
-            [
-                '#<script\b[^>]*>.*?(?:</script\s*>|$)#is',
-                '#<style\b[^>]*>.*?(?:</style\s*>|$)#is',
-                '#<!--.*?(?:-->|$)#s',
-            ],
-            ' ',
-            $html,
-        );
-
-        if (!is_string($stripped)) {
-            $stripped = $html;
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
+        $root = $document->documentElement;
+        if (!$root instanceof Element || HtmlSourceDocument::excluded($root)) {
+            return '';
         }
 
-        $document = new DOMDocument();
-        $previous = libxml_use_internal_errors(true);
+        $text = '';
+        if ($document->body instanceof Element) {
+            $this->appendHtmlText($document->body, $text, 0);
+        }
 
-        try {
-            // Declare UTF-8 so libxml does not fall back to ISO-8859-1 and double-encode
-            // multibyte text into mojibake (café -> cafÃ©) in the search index.
-            $document->loadHTML(
-                '<?xml encoding="UTF-8">' . $stripped,
-                LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING,
-            );
+        $text = preg_replace('/ *\t */', "\t", $text) ?? $text;
 
-            return $this->normalizeWhitespace($document->textContent);
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($previous);
+        return trim(preg_replace('/[ \t]*\n(?:[ \t]*\n)*[ \t]*/', "\n", $text) ?? $text);
+    }
+
+    private function appendHtmlText(Node $node, string &$text, int $depth): void
+    {
+        if ($node instanceof Text) {
+            $text .= preg_replace('/\s+/u', ' ', $node->data) ?? $node->data;
+
+            return;
+        }
+
+        if (!$node instanceof Element || HtmlSourceDocument::excluded($node) || $depth >= 128) {
+            return;
+        }
+        $tag = $node->localName;
+        if ($tag === 'img') {
+            $alt = trim($node->getAttribute('alt') ?? '');
+            if ($alt !== '') {
+                $text .= ' ' . $alt . ' ';
+            }
+
+            return;
+        }
+        $block = HtmlSourceDocument::isBlock($node) || in_array($tag, ['table', 'tr', 'br'], true);
+        if ($block) {
+            $text .= "\n";
+        } elseif (in_array($tag, ['th', 'td'], true)) {
+            $text .= "\t";
+        }
+        foreach ($node->childNodes as $child) {
+            $this->appendHtmlText($child, $text, $depth + 1);
+        }
+        if ($block) {
+            $text .= "\n";
         }
     }
 

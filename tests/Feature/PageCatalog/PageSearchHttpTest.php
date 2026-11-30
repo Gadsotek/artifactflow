@@ -103,12 +103,71 @@ final class PageSearchHttpTest extends TestCase
             tagNames: ['Release'],
         ));
 
-        foreach (['deployed', 'flight', 'avery', 'runbooks', 'html artifact', 'approved'] as $query) {
+        foreach (['deployed', 'runbooks', 'html artifact', 'approved'] as $query) {
             $this->actingAs($owner)
                 ->get('/pages?workspace_uid=all&q=' . urlencode($query))
                 ->assertOk()
                 ->assertSee($page->title);
         }
+
+        foreach (['flight', 'avery'] as $query) {
+            $this->actingAs($owner)
+                ->get('/pages?workspace_uid=all&q=' . $query)
+                ->assertOk()
+                ->assertDontSee($page->title);
+        }
+    }
+
+    public function test_library_offers_to_broaden_an_empty_search_to_accessible_child_workspaces(): void
+    {
+        Storage::fake('artifacts');
+        $owner = $this->createUser('Catalog Owner', 'catalog-owner@example.test');
+        $reader = $this->createUser('Catalog Reader', 'catalog-reader@example.test');
+        $create = app(CreateSharedWorkspace::class);
+        $parent = $create->handle($owner, 'Finance');
+        $child = $create->handle($owner, 'Accounting export', $parent->uid);
+        $privateChild = $create->handle($owner, 'Private accounting', $parent->uid, inheritsParentMemberships: false);
+        WorkspaceMembership::query()->forceCreate([
+            'workspace_uid' => $parent->uid,
+            'user_uid' => $reader->uid,
+            'role' => WorkspaceRole::Reader,
+        ]);
+
+        foreach ([[$child, 'Export format reference'], [$privateChild, 'Restricted export reference']] as [$workspace, $title]) {
+            app(CreatePage::class)->handle($owner, new CreatePageCommand(
+                workspaceUid: $workspace->uid,
+                type: PageType::Markdown,
+                title: $title,
+                description: null,
+                content: '# Settings' . PHP_EOL . 'The Abacus integration uses these fields.',
+            ));
+        }
+
+        $this->actingAs($reader)->get("/pages?workspace_uid={$parent->uid}&q=Abacus&type=markdown&sort=title&page=2")
+            ->assertOk()
+            ->assertSee('No pages found')
+            ->assertSee('data-library-workspace-filter', false)
+            ->assertSee('Search all accessible workspaces')
+            ->assertDontSee('Export format reference')
+            ->assertDontSee('Private accounting')
+            ->assertViewHas('allWorkspacesSearchUrl', function (string $url): bool {
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+                $this->assertSame([
+                    'workspace_uid' => 'all',
+                    'q' => 'Abacus',
+                    'type' => 'markdown',
+                    'sort' => 'title',
+                ], $query);
+
+                return true;
+            });
+
+        $this->get('/pages?workspace_uid=all&q=Abacus&type=markdown&sort=title')
+            ->assertOk()
+            ->assertSee('Export format reference')
+            ->assertDontSee('Restricted export reference')
+            ->assertDontSee('Private accounting')
+            ->assertViewHas('allWorkspacesSearchUrl', null);
     }
 
     public function test_page_list_searches_against_the_maintained_page_search_vector(): void
@@ -132,7 +191,7 @@ final class PageSearchHttpTest extends TestCase
 
         DB::table('pages')
             ->where('uid', $page->uid)
-            ->update(['search_vector' => DB::raw("''::tsvector")]);
+            ->update(['search_vector' => DB::raw("''::tsvector"), 'stemmed_search_vector' => DB::raw("''::tsvector")]);
 
         $this->actingAs($owner)
             ->get('/pages?workspace_uid=all&q=contentonlyneedle')
@@ -148,7 +207,7 @@ final class PageSearchHttpTest extends TestCase
             ->assertSee($page->title);
     }
 
-    public function test_page_list_finds_literal_tokens_that_exist_only_inside_artifact_script_source(): void
+    public function test_page_list_excludes_literal_tokens_that_exist_only_inside_artifact_script_source(): void
     {
         Storage::fake('artifacts');
 
@@ -165,10 +224,10 @@ final class PageSearchHttpTest extends TestCase
         $this->actingAs($owner)
             ->get('/pages?workspace_uid=all&q=EXENODED')
             ->assertOk()
-            ->assertSee($page->title);
+            ->assertDontSee($page->title);
     }
 
-    public function test_visible_text_matches_rank_ahead_of_source_only_matches(): void
+    public function test_visible_text_matches_survive_excluding_source_only_matches(): void
     {
         Storage::fake('artifacts');
 
@@ -192,13 +251,11 @@ final class PageSearchHttpTest extends TestCase
         $this->actingAs($owner)
             ->get('/pages?workspace_uid=all&q=widgetterm')
             ->assertOk()
-            ->assertSeeInOrder([
-                $visiblePage->title,
-                $sourceOnlyPage->title,
-            ]);
+            ->assertSee($visiblePage->title)
+            ->assertDontSee($sourceOnlyPage->title);
     }
 
-    public function test_source_text_search_preserves_page_authorization_boundaries(): void
+    public function test_visible_html_text_search_preserves_page_authorization_boundaries(): void
     {
         Storage::fake('artifacts');
 
@@ -219,14 +276,14 @@ final class PageSearchHttpTest extends TestCase
             type: PageType::HtmlArtifact,
             title: 'Private Source Token',
             description: null,
-            content: '<!doctype html><html><body><h1>Private</h1><script>const token="sourcetenantneedle";</script></body></html>',
+            content: '<!doctype html><html><body><h1>Private</h1><p>sourcetenantneedle</p></body></html>',
         ));
         $grantedPage = app(CreatePage::class)->handle($owner, new CreatePageCommand(
             workspaceUid: $workspace->uid,
             type: PageType::HtmlArtifact,
             title: 'Granted Source Token',
             description: null,
-            content: '<!doctype html><html><body><h1>Granted</h1><script>const token="sourcetenantneedle";</script></body></html>',
+            content: '<!doctype html><html><body><h1>Granted</h1><p>sourcetenantneedle</p></body></html>',
         ));
 
         app(GrantPageAccess::class)->handle($owner, new GrantPageAccessCommand(
@@ -245,7 +302,7 @@ final class PageSearchHttpTest extends TestCase
             ->assertSee('Page access');
     }
 
-    public function test_source_only_matches_do_not_reflect_artifact_markup_into_result_snippets(): void
+    public function test_html_search_snippets_do_not_reflect_artifact_script_markup(): void
     {
         Storage::fake('artifacts');
 
@@ -256,7 +313,7 @@ final class PageSearchHttpTest extends TestCase
             type: PageType::HtmlArtifact,
             title: 'Source Snippet Artifact',
             description: 'Safe source-only summary.',
-            content: '<!doctype html><html><body><h1>Snippet</h1><script>/*needlephrase*/ alert("x")</script></body></html>',
+            content: '<!doctype html><html><body><h1>Snippet</h1><p>needlephrase</p><script>/*needlephrase*/ alert("x")</script></body></html>',
         ));
 
         $this->actingAs($owner)
@@ -268,7 +325,7 @@ final class PageSearchHttpTest extends TestCase
             ->assertDontSee('<script>/*needlephrase*/', false);
     }
 
-    public function test_null_description_source_only_matches_do_not_use_source_text_as_snippets(): void
+    public function test_null_description_html_matches_use_visible_text_as_snippets(): void
     {
         Storage::fake('artifacts');
 
@@ -279,7 +336,7 @@ final class PageSearchHttpTest extends TestCase
             type: PageType::HtmlArtifact,
             title: 'Null Description Source Artifact',
             description: null,
-            content: '<!doctype html><html><body><h1>Snippet</h1><script>const unrenderedSnippetLeak = "cagesnippetpayload";</script></body></html>',
+            content: '<!doctype html><html><body><h1>Snippet</h1><p>cagesnippetpayload</p><script>const unrenderedSnippetLeak = "cagesnippetpayload";</script></body></html>',
         ));
 
         $this->actingAs($owner)
@@ -734,8 +791,8 @@ final class PageSearchHttpTest extends TestCase
             ->assertSee('>Runbooks</option>', false)
             ->assertDontSee('Runbooks — Platform Team')
             ->assertDontSee('Runbooks — Research Team')
-            ->assertDontSee('data-library-workspace-filter', false)
-            ->assertSee('name="workspace_uid" type="hidden"', false);
+            ->assertSee('data-library-workspace-filter', false)
+            ->assertSee('value="' . $platformWorkspace->uid . '" selected', false);
     }
 
     public function test_archived_pages_are_hidden_by_default_and_can_be_explicitly_included(): void

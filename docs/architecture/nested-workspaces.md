@@ -146,8 +146,11 @@ exact selected workspace scope
 A parent-scoped token cannot discover or use a child solely through inherited
 membership. A child-scoped token may use inherited authority in that selected
 child. `workspace_uids = null` follows all current/future live reach.
-No workspace creation, hierarchy, settings, invitation, or membership tools
-are added to MCP.
+
+`list_workspaces` includes only direct parents that also appear in the
+authorized workspace list. When the direct parent is hidden, the workspace
+appears as a root in the optional tree. Workspace administration uses the
+browser interface.
 
 ## Required evidence
 

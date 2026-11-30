@@ -11,9 +11,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @phpstan-import-type MarkdownLocator from SourcePassage
  * @phpstan-import-type HtmlLocator from SourcePassage
+ * @phpstan-import-type ExtractedTextLocator from SourcePassage
  * @property string $excerpt
  * @property list<string> $heading_path
- * @property MarkdownLocator|HtmlLocator $source_locator
+ * @property MarkdownLocator|HtmlLocator|ExtractedTextLocator $source_locator
  */
 final class IndexedPassage extends Model
 {

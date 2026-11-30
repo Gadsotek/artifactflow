@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Mcp\Output;
 
 use App\Application\Mcp\McpWirePayload;
+use App\Application\Provenance\VersionGrounding;
+use App\Domain\PageCatalog\PageHubScope;
 
 final readonly class McpPageView implements McpWirePayload
 {
@@ -20,6 +22,13 @@ final readonly class McpPageView implements McpWirePayload
         public int $metadataRevision,
         public array $tags,
         public ?string $updatedAt,
+        public ?string $documentDate = null,
+        public ?McpWorkspacePath $workspace = null,
+        public ?string $categoryUid = null,
+        public ?McpUntrustedText $categoryName = null,
+        private ?McpRelationDetails $relations = null,
+        private ?VersionGrounding $grounding = null,
+        private ?PageHubScope $hubScope = null,
     ) {
     }
 
@@ -45,6 +54,27 @@ final readonly class McpPageView implements McpWirePayload
             $this->tags,
         );
         $payload['updated_at'] = $this->updatedAt;
+
+        if ($this->documentDate !== null) {
+            $payload['document_date'] = $this->documentDate;
+        }
+
+        if ($this->workspace !== null) {
+            $payload += $this->workspace->toWire();
+        }
+
+        if ($this->categoryName !== null) {
+            $payload['category_uid'] = $this->categoryUid;
+            $payload['category'] = $this->categoryName->toWire();
+        }
+        if ($this->relations !== null) {
+            $payload += $this->relations->toWire();
+            $payload['grounding'] = $this->grounding?->summary();
+            $payload['is_hub'] = $this->hubScope !== null;
+            if ($this->hubScope !== null) {
+                $payload['hub_scope'] = $this->hubScope->value;
+            }
+        }
 
         return $payload;
     }

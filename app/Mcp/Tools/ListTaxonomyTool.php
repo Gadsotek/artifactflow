@@ -40,6 +40,12 @@ final class ListTaxonomyTool extends ArtifactFlowTool
     {
         return [
             'workspace_uid' => $schema->string()->description('Optionally narrow taxonomy to one reachable workspace.'),
+            'kind' => $schema->string()->enum(McpListTaxonomyInput::KINDS)->default('all')
+                ->description('Choose categories, tags, or both before pagination.'),
+            'limit' => $schema->integer()->min(1)->max(McpListTaxonomyInput::MAX_LIMIT)->default(McpListTaxonomyInput::DEFAULT_LIMIT)
+                ->description('Combined number of categories and tags on one page.'),
+            'cursor' => $schema->string()->description('Use next_cursor from the previous response with the same workspace and kind filters.'),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
         ];
     }
 

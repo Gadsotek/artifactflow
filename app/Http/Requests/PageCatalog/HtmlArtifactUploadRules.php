@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\PageCatalog;
 
+use App\Domain\PageCatalog\HtmlArtifactSource;
 use App\Domain\PageCatalog\PageContentEncoding;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Validator;
@@ -51,8 +52,8 @@ final class HtmlArtifactUploadRules
 
     public function validateDocumentContent(Validator $validator, string $field, string $content): void
     {
-        if (preg_match('/^\s*(?:<!doctype\s+html\b|<html\b)/i', $content) !== 1) {
-            $validator->errors()->add($field, 'HTML artifacts must start with an HTML document.');
+        if (!HtmlArtifactSource::hasHtmlOpening($content)) {
+            $validator->errors()->add($field, 'HTML artifacts must start with a document declaration or an HTML tag.');
         }
     }
 

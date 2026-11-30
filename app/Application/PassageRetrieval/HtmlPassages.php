@@ -71,9 +71,10 @@ final class HtmlPassages
             $this->endBlock($reader, $collector);
             $this->flush($collector);
             foreach ((new HtmlTablePassages())->cells($element, $reader, $collector) as [$row, $column, $value]) {
+                $rowLabel = $row === null ? '' : $row->text . ' · ';
                 $this->emit(
-                    $row->text . ' · ' . $column->text . ' · ' . $value->text,
-                    [...$row->ranges('row_header'), ...$column->ranges('column_header'), ...$value->ranges('body')],
+                    $rowLabel . $column->text . ' · ' . $value->text,
+                    [...($row?->ranges('row_header') ?? []), ...$column->ranges('column_header'), ...$value->ranges('body')],
                     $collector,
                 );
             }

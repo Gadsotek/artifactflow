@@ -10,7 +10,6 @@ use App\Application\Mcp\McpCreateDocxTool as Handler;
 use App\Application\Mcp\McpProvenanceArguments;
 use App\Application\Mcp\McpToolArguments;
 use App\Application\Mcp\McpToolResult;
-use App\Domain\PageCatalog\PageStatus;
 use App\Models\McpAccessToken;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -44,12 +43,16 @@ final class CreateDocxTool extends ArtifactFlowTool
             'docx_base64' => $schema->string()->description('Canonical standard Base64 DOCX bytes; URLs and data URLs are not accepted.')->required(),
             'change_summary' => $schema->string()->description('Required concise version summary, up to 255 characters.')->required(),
             'description' => $schema->string(),
-            'status' => $schema->string()->enum(PageStatus::class)->default(PageStatus::Draft->value),
+            'document_date' => $this->documentDateSchema($schema),
+            'status' => $this->initialStatusSchema($schema),
             'category_uid' => $schema->string(),
             'category_name' => $schema->string()->description('Also requires mcp:organize.'),
             'parent_page_uid' => $schema->string(),
             'tags' => $schema->array()->description('Also requires mcp:organize.')->items($schema->string()),
             'provenance' => $this->provenanceSchema->make($schema),
+            'include_related' => $schema->boolean()->default(true)->description('Return related accessible pages when the token has search and read scopes.'),
+            'relations' => $this->relationsSchema($schema),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
         ];
     }
 

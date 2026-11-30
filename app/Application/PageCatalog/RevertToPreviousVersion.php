@@ -26,7 +26,7 @@ final readonly class RevertToPreviousVersion
      * @throws StalePageVersionException when the base version is no longer current
      * @throws DomainRuleViolation when the base version does not belong to the page or nothing precedes it
      */
-    public function handle(User $actor, RevertToPreviousVersionCommand $command): RevertToPreviousVersionResult
+    public function handle(User $actor, RevertToPreviousVersionCommand $command): RestoredPageVersion
     {
         $page = PageFinder::requireByUid($command->pageUid);
 
@@ -60,7 +60,7 @@ final readonly class RevertToPreviousVersion
             throw new DomainRuleViolation('This page has no previous version to restore.');
         }
 
-        $restoredVersion = $this->restorePageVersion->handle($actor, new RestorePageVersionCommand(
+        return $this->restorePageVersion->handleWithOutcome($actor, new RestorePageVersionCommand(
             pageUid: $page->uid,
             versionUid: $previousVersion->uid,
             // Re-assert the observed current version under the append's page lock:
@@ -69,10 +69,5 @@ final readonly class RevertToPreviousVersion
             expectedCurrentVersionUid: $command->baseVersionUid,
             changeSummary: $command->changeSummary,
         ));
-
-        return new RevertToPreviousVersionResult(
-            restoredVersion: $restoredVersion,
-            restoredFromVersion: $previousVersion,
-        );
     }
 }

@@ -31,6 +31,7 @@ final class ReindexSearchCommandTest extends TestCase
 
         $owner = $this->createUser('Reindex Owner', 'reindex-owner@example.test');
         $page = $this->createHtmlArtifactWithScriptNeedle($owner, 'legacyexenoded');
+        $page->forceFill(['title' => 'Reindexed Runtime Artifact'])->save();
         $version = $this->currentVersion($page->current_version_uid);
         $this->makeVersionSearchTextStale($version);
         $this->blankSearchVector($page->uid);
@@ -51,6 +52,9 @@ final class ReindexSearchCommandTest extends TestCase
 
         $this->actingAs($owner)
             ->get('/pages?workspace_uid=all&q=legacyexenoded')
+            ->assertOk()
+            ->assertDontSee($page->title);
+        $this->get('/pages?workspace_uid=all&q=Runtime')
             ->assertOk()
             ->assertSee($page->title);
     }
@@ -377,7 +381,7 @@ final class ReindexSearchCommandTest extends TestCase
     {
         DB::table('pages')
             ->where('uid', $pageUid)
-            ->update(['search_vector' => DB::raw("''::tsvector")]);
+            ->update(['search_vector' => DB::raw("''::tsvector"), 'stemmed_search_vector' => DB::raw("''::tsvector")]);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace App\Application\Mcp;
 use App\Domain\DomainRuleViolation;
 use App\Domain\PageCatalog\PageStatus;
 use App\Domain\PageCatalog\PageType;
+use Carbon\CarbonImmutable;
 
 /**
  * Typed, validating accessor over an MCP tool's raw argument object. Keeps the
@@ -49,6 +50,46 @@ final class McpToolArguments
     public function has(string $key): bool
     {
         return array_key_exists($key, $this->arguments);
+    }
+
+    public function requiredUid(string $key): string
+    {
+        $uid = $this->requiredString($key);
+        if (!\Illuminate\Support\Str::isUlid($uid)) {
+            throw new DomainRuleViolation(sprintf('Argument [%s] must be a ULID.', $key));
+        }
+
+        return strtolower($uid);
+    }
+
+    public function cursorOffset(): int
+    {
+        if (!$this->has('cursor')) {
+            return 0;
+        }
+
+        $cursor = $this->requiredRawString('cursor');
+        $offset = (int) $cursor;
+        if ($offset < 1 || (string) $offset !== $cursor) {
+            throw new DomainRuleViolation('Argument [cursor] must be a valid next_cursor from the previous response.');
+        }
+
+        return $offset;
+    }
+
+    /** @param list<string> $supported */
+    public function rejectUnknown(array $supported): void
+    {
+        $unknown = array_values(array_diff(array_keys($this->arguments), $supported));
+        if ($unknown !== []) {
+            $first = $unknown[0];
+            $message = preg_match('/\A[a-z][a-z0-9_]{0,39}\z/D', $first) === 1
+                ? sprintf('Argument [%s] is not supported.', $first)
+                : 'Arguments contain unsupported fields.';
+            throw new DomainRuleViolation($message . (count($supported) <= 6
+                ? ' Supported arguments are ' . implode(', ', $supported) . '.'
+                : ' Consult the tool input schema.'));
+        }
     }
 
     public function requiredString(string $key): string
@@ -108,6 +149,32 @@ final class McpToolArguments
         }
 
         return $value;
+    }
+
+    public function documentDate(bool $nullable = false): ?CarbonImmutable
+    {
+        $date = $this->calendarDate('document_date', $nullable);
+        if ($date !== null && $date->greaterThan(CarbonImmutable::today('UTC')->addYearNoOverflow())) {
+            throw new DomainRuleViolation('Argument [document_date] cannot be more than one year in the future.');
+        }
+
+        return $date;
+    }
+
+    public function calendarDate(string $field, bool $nullable = false): ?CarbonImmutable
+    {
+        if (!$this->has($field) || ($nullable && $this->arguments[$field] === null)) {
+            return null;
+        }
+
+        $date = $this->requiredRawString($field);
+
+        if (preg_match('/\A([0-9]{4})-([0-9]{2})-([0-9]{2})\z/', $date, $parts) !== 1
+            || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            throw new DomainRuleViolation(sprintf('Argument [%s] must be a valid calendar date in YYYY-MM-DD format.', $field));
+        }
+
+        return new CarbonImmutable($date, 'UTC');
     }
 
     public function requiredNonNegativeInt(string $key): int
@@ -186,8 +253,11 @@ final class McpToolArguments
     {
         $value = $this->arguments[$key] ?? [];
 
-        if (!is_array($value)) {
+        if (!is_array($value) || !array_is_list($value)) {
             throw new DomainRuleViolation(sprintf('Argument [%s] must be a list of strings.', $key));
+        }
+        if ($maximum !== null && count($value) > $maximum) {
+            throw new DomainRuleViolation(sprintf('Argument [%s] exceeds the list limit of %d.', $key, $maximum));
         }
 
         $strings = [];
@@ -204,17 +274,7 @@ final class McpToolArguments
             }
         }
 
-        $strings = array_values(array_unique($strings));
-
-        if ($maximum !== null && count($strings) > $maximum) {
-            throw new DomainRuleViolation(sprintf(
-                'Argument [%s] must contain at most %d distinct non-blank strings.',
-                $key,
-                $maximum,
-            ));
-        }
-
-        return $strings;
+        return array_values(array_unique($strings));
     }
 
     /** @return list<string> */
@@ -227,13 +287,15 @@ final class McpToolArguments
         if (!is_array($values) || !array_is_list($values) || count($values) > $maximum) {
             throw new DomainRuleViolation(sprintf('Argument [%s] must be a list of at most %d UIDs.', $key, $maximum));
         }
+        $uids = [];
         foreach ($values as $uid) {
             if (!is_string($uid) || !\Illuminate\Support\Str::isUlid($uid)) {
                 throw new DomainRuleViolation(sprintf('Argument [%s] must contain only ULIDs.', $key));
             }
+            $uids[] = strtolower($uid);
         }
 
-        return array_values(array_unique($values));
+        return array_values(array_unique($uids));
     }
 
     public function requiredPageType(string $key): PageType

@@ -114,6 +114,8 @@ final readonly class MovePageToWorkspace
                 'owner_user_uid' => $command->targetOwnerUserUid,
                 'parent_page_uid' => null,
                 'category_uid' => $targetCategoryUid,
+                'is_hub' => false,
+                'hub_scope' => \App\Domain\PageCatalog\PageHubScope::Workspace,
                 'slug' => $newSlug,
                 'access_mode' => PageAccessMode::Inherited,
                 'status' => $newStatus,

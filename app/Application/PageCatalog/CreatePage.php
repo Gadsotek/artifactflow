@@ -48,10 +48,16 @@ final readonly class CreatePage
         private WorkspaceHierarchyGraph $workspaceHierarchy,
         private PageVersionStorage $versionStorage,
         private OfficeArtifactStoragePreflight $officeStoragePreflight,
+        private PageRelations $relations,
     ) {
     }
 
     public function handle(User $actor, CreatePageCommand $command): Page
+    {
+        return $this->create($actor, $command)->page;
+    }
+
+    public function create(User $actor, CreatePageCommand $command): CreatedPage
     {
         $actorUid = ActorId::fromUser($actor);
         $this->access->ensureCanCreateInWorkspace($actor, $command->workspaceUid);
@@ -107,7 +113,7 @@ final readonly class CreatePage
         $transactionCallbackCompleted = false;
 
         try {
-            $page = DB::transaction(function () use (
+            $created = DB::transaction(function () use (
                 $actorUid,
                 $actor,
                 $command,
@@ -121,12 +127,13 @@ final readonly class CreatePage
                 $title,
                 $workspace,
                 $changeSummary,
-            ): Page {
+            ): CreatedPage {
                 // Page placement participates in the same hierarchy transaction
                 // protocol as reparenting. Acquiring this before any page or
                 // workspace row prevents a post-snapshot page from escaping the
                 // reparent preview-revision and owner-eligibility checks.
                 $this->workspaceHierarchy->acquireMutationLock();
+                $relatedPages = $this->relations->prepare($actor, $command->relations, null, $command->parentPageUid);
                 $lockedParent = null;
 
                 if ($command->parentPageUid !== null) {
@@ -175,6 +182,7 @@ final readonly class CreatePage
                         $categoryUid = $this->createCategory->handle($actor, new CreateCategoryCommand(
                             workspaceUid: $lockedWorkspace->uid,
                             name: $command->categoryName,
+                            reuseExisting: $this->mcpContext->isActive(),
                         ))->uid;
                     } catch (DomainRuleViolation $exception) {
                         throw new CategoryRuleViolation($exception->getMessage(), 0, $exception);
@@ -189,6 +197,7 @@ final readonly class CreatePage
                     'title' => $title,
                     'slug' => $slug,
                     'description' => $description,
+                    'document_date' => $command->documentDate?->toDateString(),
                     'type' => $command->type,
                     'status' => $command->status,
                 ]);
@@ -204,7 +213,8 @@ final readonly class CreatePage
                 );
                 $storagePaths = $this->versionStorage->paths($version);
                 $this->versionWriter->makeCurrent($page, $version, $prepared);
-                $this->tags->sync($page, $command->tagNames, $actorUid);
+                $this->tags->sync($page, $command->tagNames, $actor);
+                $relations = $this->relations->persist($actor, $page, $command->relations, $relatedPages);
                 $this->searchVectors->refreshPage($page->uid);
 
                 if ($scan->hasWarningFindings()) {
@@ -214,7 +224,7 @@ final readonly class CreatePage
                 $refreshed = $page->refresh();
                 $transactionCallbackCompleted = true;
 
-                return $refreshed;
+                return new CreatedPage($refreshed, $version, $relations);
             });
         } catch (Throwable $exception) {
             // Once the callback completed, commit acknowledgement may have been
@@ -230,9 +240,9 @@ final readonly class CreatePage
             $prepared->discardStaging();
         }
 
-        $this->publishCatalogUpdate($page);
+        $this->publishCatalogUpdate($created->page);
 
-        return $page;
+        return $created;
     }
 
     private function ensureCategoryInputIsUnambiguous(CreatePageCommand $command): void
@@ -292,7 +302,7 @@ final readonly class CreatePage
     private function ensureStatusCanBeUsedForNewPage(PageStatus $status): void
     {
         if (!$status->canStartNewPage()) {
-            throw new DomainRuleViolation('New pages must start as draft or approved.');
+            throw new DomainRuleViolation('New pages must start as draft, approved, or deprecated.');
         }
     }
 
@@ -329,6 +339,7 @@ final readonly class CreatePage
     private function recordPageCreated(Page $page, string $actorUid, int $submittedTagCount): void
     {
         $mcpMetadata = $this->mcpContext->auditMetadata();
+        $documentDate = $page->document_date === null ? [] : ['document_date' => $page->document_date->toDateString()];
         $event = $this->events->record(
             eventType: DomainEventType::PageCreated,
             aggregateType: 'page',
@@ -340,7 +351,7 @@ final readonly class CreatePage
                 'created_by_user_uid' => $actorUid,
                 'page_type' => $page->type->value,
                 'status' => $page->status->value,
-            ] + $mcpMetadata,
+            ] + $documentDate + $mcpMetadata,
         );
 
         $this->audit->record(
@@ -355,7 +366,7 @@ final readonly class CreatePage
                 'page_type' => $page->type->value,
                 'status' => $page->status->value,
                 'submitted_tag_count' => $submittedTagCount,
-            ] + $mcpMetadata,
+            ] + $documentDate + $mcpMetadata,
         );
     }
 

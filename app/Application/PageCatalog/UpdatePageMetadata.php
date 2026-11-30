@@ -33,6 +33,9 @@ final readonly class UpdatePageMetadata
         private PageOwnershipTransferRecorder $ownershipTransfers,
         private PageMetadataRules $metadataRules,
         private McpRequestContext $mcpContext,
+        private ChangePageEditorialStatus $editorialStatus,
+        private PageRelations $relations,
+        private PageHubs $hubs,
     ) {
     }
 
@@ -44,6 +47,7 @@ final readonly class UpdatePageMetadata
         $actorUid = ActorId::fromUser($actor);
 
         return DB::transaction(function () use ($actor, $actorUid, $command): Page {
+            $relatedPages = $this->relations->prepare($actor, $command->relations, $command->pageUid, $command->parentPageUid);
             $page = $this->lockPageAndNewParent(
                 $command->pageUid,
                 $this->normalizeOptionalUid($command->parentPageUid),
@@ -99,6 +103,24 @@ final readonly class UpdatePageMetadata
                 ownerUserUid: $ownerUserUid,
                 tagNames: $tagNames,
             );
+            $documentDate = $command->documentDate?->toDateString();
+            $changedDate = [];
+
+            if ($command->documentDateProvided && $documentDate !== $page->document_date?->toDateString()) {
+                $changedFields[] = 'document_date';
+                $changedDate['document_date'] = $documentDate;
+            }
+            $statusChanged = $command->status !== null && $page->status !== $command->status;
+            if ($statusChanged) {
+                $changedFields[] = 'status';
+            }
+            if ($command->relations !== []) {
+                $changedFields[] = 'relations';
+            }
+            $hubChanges = $this->hubs->changes($actor, $page, $categoryUid, $command->isHub, $command->hubScope);
+            if ($hubChanges !== []) {
+                $changedFields[] = 'hub';
+            }
 
             if ($changedFields === []) {
                 return $page->refresh();
@@ -122,14 +144,15 @@ final readonly class UpdatePageMetadata
             }
 
             $previousOwnerUserUid = $page->owner_user_uid;
-            $page->forceFill($attributes)->save();
+            $page->forceFill($attributes + $changedDate + $hubChanges)->save();
+            $this->relations->persist($actor, $page, $command->relations, $relatedPages);
 
             if (in_array('owner_user_uid', $changedFields, true)) {
                 $this->revisions->bump($page);
             }
 
             if (in_array('tags', $changedFields, true)) {
-                $this->tags->sync($page, $tagNames, $actorUid);
+                $this->tags->sync($page, $tagNames, $actor);
             }
 
             if (in_array('owner_user_uid', $changedFields, true)) {
@@ -142,7 +165,11 @@ final readonly class UpdatePageMetadata
                 );
             }
 
-            $this->searchVectors->refreshPage($page->uid);
+            if ($statusChanged) {
+                $this->editorialStatus->handle($actor, $page->uid, $command->status);
+            } else {
+                $this->searchVectors->refreshPage($page->uid);
+            }
 
             sort($changedFields);
             $changedFieldList = implode(',', $changedFields);
@@ -157,7 +184,7 @@ final readonly class UpdatePageMetadata
                     'updated_by_user_uid' => $actorUid,
                     'changed_fields' => $changedFieldList,
                     'tag_count' => count($tagNames),
-                ] + $mcpMetadata,
+                ] + $changedDate + $mcpMetadata,
             );
 
             $this->audit->record(
@@ -171,7 +198,7 @@ final readonly class UpdatePageMetadata
                     'workspace_uid' => $page->workspace_uid,
                     'changed_fields' => $changedFieldList,
                     'tag_count' => count($tagNames),
-                ] + $mcpMetadata,
+                ] + $changedDate + $mcpMetadata,
             );
 
             return $page->refresh();

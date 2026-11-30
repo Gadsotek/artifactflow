@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Application\Mcp;
 
 use App\Application\Mcp\Output\McpPageView;
+use App\Application\Mcp\Output\McpRelationDetails;
 use App\Application\Mcp\Output\McpUntrustedText;
+use App\Application\Mcp\Output\McpWorkspacePath;
+use App\Application\Provenance\VersionGrounding;
 use App\Domain\PageCatalog\PageType;
 use App\Models\Page;
 use App\Models\Tag;
@@ -18,9 +21,10 @@ use LogicException;
  */
 final readonly class McpPagePayload
 {
-    public function forPage(Page $page): McpPageView
+    public function forPage(Page $page, ?McpWorkspacePath $workspace = null, bool $includeCategory = false, ?McpRelationDetails $relations = null, ?VersionGrounding $grounding = null): McpPageView
     {
         $page->loadMissing('tags');
+        $category = $includeCategory ? $page->loadMissing('category:uid,name')->category : null;
 
         return new McpPageView(
             uid: $page->uid,
@@ -34,6 +38,13 @@ final readonly class McpPagePayload
                 $page->tags->sortBy('name')->values()->all(),
             )),
             updatedAt: $page->updated_at?->toISOString(),
+            documentDate: $page->document_date?->toDateString(),
+            workspace: $workspace,
+            categoryUid: $category?->uid,
+            categoryName: McpUntrustedText::fromNullable($category?->name),
+            relations: $relations,
+            grounding: $grounding,
+            hubScope: $relations !== null && $page->is_hub ? $page->hub_scope : null,
         );
     }
 

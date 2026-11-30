@@ -59,13 +59,21 @@ final readonly class McpOrganizeTool
                     : $page->parent_page_uid,
                 ownerUserUid: $page->owner_user_uid,
                 tagNames: $input->tagsProvided ? $input->tags : $tagNames,
+                documentDateProvided: $input->documentDateProvided,
+                documentDate: $input->documentDate,
+                status: $input->status,
+                relations: $input->relations,
+                isHub: $input->isHub,
+                hubScope: $input->hubScope,
             ));
 
             return McpToolResult::success(new McpPageOrganizedPayload(
-                page: $this->payload->forPage($updated),
+                page: $this->payload->forPage($updated, includeCategory: $input->untrustedFormat === McpUntrustedFormat::Declared),
                 currentVersionUid: $updated->current_version_uid,
                 parentPageUid: $updated->parent_page_uid,
                 categoryUid: $updated->category_uid,
+                format: $input->untrustedFormat,
+                isHub: $input->isHub === null ? null : $updated->is_hub,
             ));
         });
     }

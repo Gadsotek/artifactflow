@@ -10,6 +10,11 @@ When page text extraction changes, run the search reindex command to backfill st
 make reindex-search
 ```
 
+Run this after applying the stemmed page search migration. It rebuilds both
+keyword indexes and refreshes the extracted HTML text of existing pages.
+Current HTML passage sets marked limited are requeued for background
+reconciliation.
+
 The default command reindexes only each page's current version, which is the version used by search. Pass operator options through `REINDEX_ARGS`, for example `make reindex-search REINDEX_ARGS='--dry-run'`, `make reindex-search REINDEX_ARGS='--page=<uid>'`, or `make reindex-search REINDEX_ARGS='--all-versions'`. Historic (non-current) versions keep only the bounded `source_text`; their `extracted_text` is deliberately cleared when a newer version becomes current, and reindexing does not resurrect it, because restore/revert and reindex re-extract from the stored artifact file. The command prints aggregate counts only and must not output private page content, artifact source, or signed URLs.
 
 ## Storage Counters

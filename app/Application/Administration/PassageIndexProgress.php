@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Administration;
 
-use App\Domain\PageCatalog\PageType;
+use App\Application\PassageRetrieval\PassageSources;
 use App\Models\InstallationSettings;
 use Illuminate\Support\Facades\DB;
 
@@ -36,10 +36,14 @@ final readonly class PassageIndexProgress
         }
 
         $versions = DB::table('pages')->join('page_versions as v', 'v.uid', '=', 'pages.current_version_uid')
-            ->whereColumn('v.page_uid', 'pages.uid')->whereIn('pages.type', [PageType::Markdown, PageType::HtmlArtifact])
+            ->whereColumn('v.page_uid', 'pages.uid')->whereIn('pages.type', app(PassageSources::class)->enabledTypes())
+            ->where(static fn (\Illuminate\Database\Query\Builder $eligible): \Illuminate\Database\Query\Builder => $eligible
+                ->whereIn('pages.type', PassageSources::AUTHORED)->orWhereNotNull('v.extracted_text'))
             ->select('v.uid');
         $key = ['generation' => $generation, 'extractor_revision' => $settings->passage_retrieval_extractor_revision];
-        $sets = DB::table('passage_sets')->where($key)->whereIn('page_version_uid', $versions);
+        $sets = DB::table('passage_sets')->where($key)->whereExists((clone $versions)
+            ->whereColumn('v.uid', 'passage_sets.page_version_uid')
+            ->whereRaw(PassageSources::CURRENT_HASH_MATCH));
         $failures = DB::table('passage_index_failures')->where($key)->whereIn('page_version_uid', $versions);
 
         return new self(true, $generation, $versions->count(), $sets->count(), $sets->where('outcome', 'limited')->count(), $failures->count(), $retired);

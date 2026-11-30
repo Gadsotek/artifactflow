@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Mcp\Output;
 
+use App\Application\Mcp\McpUntrustedFormat;
 use App\Application\Mcp\McpWirePayload;
 
 final readonly class McpRevertedPayload implements McpWirePayload
@@ -16,6 +17,8 @@ final readonly class McpRevertedPayload implements McpWirePayload
         public ?McpPdfFactsView $pdf = null,
         public ?McpXlsxFactsView $xlsx = null,
         public ?McpDocxFactsView $docx = null,
+        public ?string $status = null,
+        private McpUntrustedFormat $format = McpUntrustedFormat::Wrapped,
     ) {
     }
 
@@ -42,7 +45,10 @@ final readonly class McpRevertedPayload implements McpWirePayload
         if ($this->docx !== null) {
             $payload['docx'] = $this->docx->toWire();
         }
+        if ($this->status !== null) {
+            $payload['status'] = $this->status;
+        }
 
-        return $payload;
+        return McpDeclaredText::format($payload, $this->format, []);
     }
 }

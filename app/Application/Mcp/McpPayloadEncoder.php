@@ -6,6 +6,8 @@ namespace App\Application\Mcp;
 
 final readonly class McpPayloadEncoder
 {
+    public const int JSON_FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+
     /**
      * @return array<string, mixed>
      */
