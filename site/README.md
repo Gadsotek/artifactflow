@@ -78,6 +78,8 @@ quick page search (`app-quick-navigation`), the interactive HTML planner
 (`app-artifact-live`), and the Markdown incident guide (`app-markdown`). Each
 has JPEG and AVIF versions at widths of 800, 1200, and 1600 pixels; the full-size
 JPEG uses the base filename without a width suffix.
+The capture also produces `artifactflow-social.png` at 1200 × 630 with the current
+Home screen fitted into the branded frame used for link previews.
 Home appears in the homepage hero. The Library, quick page search, HTML planner,
 and Markdown guide appear in a two-column gallery that stacks on small screens;
 every thumbnail opens the full-size image. The repository README shows Home and
