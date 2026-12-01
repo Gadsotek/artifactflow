@@ -49,6 +49,8 @@ final class UpdateTool extends ArtifactFlowTool
                 ->description('Must match the current version UID.')
                 ->required(),
             'provenance' => $this->provenanceSchema->make($schema),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
+            'relations' => $this->relationsSchema($schema),
         ];
     }
 
@@ -60,6 +62,7 @@ final class UpdateTool extends ArtifactFlowTool
             true,
             fn (User $actor, McpAccessToken $token, McpToolArguments $arguments): McpToolResult => $this->handler->handle(
                 $actor,
+                $token,
                 McpUpdateContentInput::fromArguments($arguments, $this->provenanceArguments),
             ),
         );

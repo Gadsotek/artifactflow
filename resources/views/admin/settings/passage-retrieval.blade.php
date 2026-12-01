@@ -1,6 +1,6 @@
 <section aria-labelledby="passage-retrieval-heading" class="space-y-3 border-t border-zinc-200 pt-6 dark:border-zinc-800">
     <h2 id="passage-retrieval-heading" class="text-lg font-semibold">Passage retrieval for MCP</h2>
-    <p class="max-w-prose text-sm">Enabling retrieval builds a private database index of current Markdown and static HTML. Coverage grows as the worker indexes existing pages. Turning it off stops retrieval immediately and queues the index for deletion. Enabling it again rebuilds from current versions. Backups follow your installation’s retention policy.</p>
+    <p class="max-w-prose text-sm">Enabling retrieval builds a private database index of current Markdown, static HTML, and extracted text from enabled PDF and Word artifacts. Coverage grows as the worker indexes existing pages. Turning it off stops retrieval immediately and queues the index for deletion. Enabling it again rebuilds from current versions. Backups follow your installation’s retention policy.</p>
     @if ($progress->enabled)
         <p>{{ $progress->indexed }} of {{ $progress->eligible }} current versions indexed. {{ $progress->limited }} limited. {{ $progress->failed }} awaiting retry.</p>
     @endif

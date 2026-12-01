@@ -22,21 +22,30 @@ final readonly class RevokeExternalShare
         private PageAccess $access,
         private DomainEventRecorder $events,
         private AuditLogger $audit,
+        private \App\Application\Mcp\McpRequestContext $mcp,
     ) {
     }
 
     /**
      * @throws AuthorizationException
      */
-    public function handle(User $actor, RevokeExternalShareCommand $command): bool
+    public function handle(User $actor, RevokeExternalShareCommand $command, bool $forMcp = false): bool
     {
         $actorUid = ActorId::fromUser($actor);
 
-        return DB::transaction(function () use ($actorUid, $command): bool {
+        return DB::transaction(function () use ($actorUid, $command, $forMcp): bool {
             $page = $this->access->lockAndReauthorize(
                 $command->pageUid,
-                function (Page $lockedPage) use ($actorUid): void {
+                function (Page $lockedPage) use ($actorUid, $forMcp): void {
                     $freshActor = User::query()->find($actorUid);
+
+                    if ($forMcp) {
+                        if (!$freshActor instanceof User || !$this->access->canManageOwnedPageViaMcp($freshActor, $lockedPage)) {
+                            throw new AuthorizationException('The page is unavailable.');
+                        }
+
+                        return;
+                    }
 
                     if (!$freshActor instanceof User || $freshActor->is_service_account) {
                         throw new AuthorizationException('Only human access managers can revoke external shares.');
@@ -73,7 +82,7 @@ final readonly class RevokeExternalShare
                 'expires_at' => $share->expires_at?->toISOString(),
                 'revoked_at' => $revokedAt->toISOString(),
                 'revoked_by_user_uid' => $actorUid,
-            ];
+            ] + $this->mcp->auditMetadata();
             $event = $this->events->record(
                 eventType: DomainEventType::PageExternalShareRevoked,
                 aggregateType: 'page',

@@ -6,6 +6,7 @@ namespace App\Application\Mcp\Input;
 
 use App\Application\Mcp\McpProvenanceArguments;
 use App\Application\Mcp\McpToolArguments;
+use App\Application\Mcp\McpUntrustedFormat;
 use App\Application\Provenance\VersionProvenanceInput;
 
 final readonly class McpReplaceXlsxInput
@@ -16,6 +17,7 @@ final readonly class McpReplaceXlsxInput
         public string $encodedXlsx,
         public string $changeSummary,
         public ?VersionProvenanceInput $provenance,
+        public McpUntrustedFormat $untrustedFormat,
     ) {
     }
 
@@ -29,6 +31,7 @@ final readonly class McpReplaceXlsxInput
             encodedXlsx: $arguments->requiredRawString('xlsx_base64'),
             changeSummary: $arguments->requiredString('change_summary'),
             provenance: $provenance->fromArguments($arguments),
+            untrustedFormat: McpUntrustedFormat::fromArguments($arguments),
         );
     }
 }

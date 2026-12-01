@@ -68,7 +68,7 @@ final readonly class ExternalArtifactPreviewController
                 if (
                     !$version instanceof PageVersion
                     || $context->page->uid !== $pageUid
-                    || $context->page->current_version_uid !== $version->uid
+                    || $context->versionUid() !== $version->uid
                     || $version->page_uid !== $context->page->uid
                     || ($context->page->type === PageType::Pdf && !$this->pdfConfiguration->enabled())
                     || ($context->page->type === PageType::Xlsx && !$this->xlsxConfiguration->enabled())

@@ -11,6 +11,8 @@ use App\Application\PageCatalog\CreatePageCommand;
 use App\Application\PageCatalog\PageAccess;
 use App\Application\PageCatalog\UpdatePageContent;
 use App\Application\PageCatalog\UpdatePageContentCommand;
+use App\Application\PassageRetrieval\PassageExtractor;
+use App\Application\PassageRetrieval\PassageMaintenance;
 use App\Domain\Identity\WorkspaceRole;
 use App\Domain\PageCatalog\PageAccessMode;
 use App\Domain\PageCatalog\PageStatus;
@@ -212,6 +214,7 @@ final class McpBinaryArtifactContractTest extends McpTestCase
         $created = $this->successfulToolPayload($this->callTool($token, 'create_image', [
             'workspace_uid' => $workspace->uid,
             'title' => 'Normalized MCP Screenshot',
+            'document_date' => '2024-06-15',
             'description' => 'Screenshot created through MCP.',
             'image_base64' => base64_encode($submitted),
             'media_type' => 'image/png',
@@ -225,6 +228,7 @@ final class McpBinaryArtifactContractTest extends McpTestCase
         $imageBlock = $readResponse->json('result.content.1');
 
         $this->assertSame(PageType::Image, $page->type);
+        $this->assertSame('2024-06-15', $created['document_date']);
         $this->assertFalse($createdProvenance['supplied']);
         $this->assertSame('none', $createdProvenance['completeness']);
         $this->assertIsString($firstVersionUid);
@@ -242,13 +246,16 @@ final class McpBinaryArtifactContractTest extends McpTestCase
             'image_base64' => base64_encode($this->mcpTestPng(220)),
             'media_type' => 'image/png',
             'change_summary' => 'Replace the screenshot pixels.',
+            'untrusted_format' => 'declared',
+            'provenance' => ['producers' => [['kind' => 'software', 'name' => 'Image builder']]],
         ]));
         $replacementVersionUid = $this->payloadString($replacement, 'current_version_uid');
         $replacementProvenance = $this->payloadArray($replacement, 'stored_provenance');
 
         $this->assertNotSame($firstVersionUid, $replacementVersionUid);
-        $this->assertFalse($replacementProvenance['supplied']);
-        $this->assertSame('none', $replacementProvenance['completeness']);
+        $this->assertTrue($replacementProvenance['supplied']);
+        $this->assertSame('declared', $replacement['untrusted_format']);
+        $this->assertSame('Image builder', data_get($replacementProvenance, 'direct_version_producers.0.name'));
         $this->assertSame(2, PageVersion::query()->where('page_uid', $page->uid)->count());
 
         $reverted = $this->successfulToolPayload($this->callTool($token, 'revert', [
@@ -369,6 +376,7 @@ final class McpBinaryArtifactContractTest extends McpTestCase
         $created = $this->successfulToolPayload($this->callTool($token, 'create_pdf', [
             'workspace_uid' => $workspace->uid,
             'title' => 'MCP Native PDF',
+            'document_date' => '2024-06-16',
             'pdf_base64' => base64_encode($firstPdf),
             'status' => PageStatus::Approved->value,
             'change_summary' => 'Create the first PDF original.',
@@ -378,6 +386,7 @@ final class McpBinaryArtifactContractTest extends McpTestCase
         $createdPdfFacts = $this->payloadArray($created, 'pdf');
 
         $this->assertSame(PageType::Pdf, $page->type);
+        $this->assertSame('2024-06-16', $created['document_date']);
         $this->assertSame($firstPdf, Storage::disk('artifacts')->get($firstVersion->content_storage_path));
         $this->assertSame(2, $createdPdfFacts['page_count']);
         $this->assertSame('1.4', $createdPdfFacts['pdf_version']);
@@ -399,6 +408,13 @@ final class McpBinaryArtifactContractTest extends McpTestCase
         $this->assertStringNotContainsString('processor_profile', $readJson);
         $this->assertStringNotContainsString('/pdf-artifacts/', $readJson);
 
+        $textOnly = $this->successfulToolPayload($this->callTool($token, 'read', [
+            'page_uid' => $page->uid,
+            'include' => ['text'],
+        ]));
+        $this->assertSame($content, $textOnly['extracted_text']);
+        $this->assertArrayNotHasKey('content', $textOnly);
+
         $search = $this->payloadList($this->successfulToolPayload($this->callTool($token, 'search', [
             'query' => 'firstmcppdfneedle',
             'type' => PageType::Pdf->value,
@@ -408,6 +424,29 @@ final class McpBinaryArtifactContractTest extends McpTestCase
         $this->assertSame([$page->uid], array_column($search, 'uid'));
         $snippet = $this->payloadArray($search[0], 'snippet');
         $this->assertSame('firstmcppdfneedle', $snippet['data']);
+
+        $this->enablePassageSearch();
+        app(PassageMaintenance::class)->backfill(1, PassageExtractor::REVISION);
+        $findPassages = fn (string $query): array => $this->payloadList($this->successfulToolPayload($this->callTool($token, 'search_passages', [
+            'query' => $query, 'page_uid' => $page->uid, 'type' => 'pdf', 'untrusted_format' => 'declared',
+        ])), 'results');
+        $hits = $findPassages('firstmcppdfneedle');
+        $this->assertCount(1, $hits);
+        $this->assertSame($firstVersion->uid, $hits[0]['version_uid']);
+        $this->assertSame('firstmcppdfneedle', $hits[0]['excerpt']);
+        $this->assertSame('extracted_text', data_get($hits, '0.source_locator.kind'));
+        $this->assertSame(0, data_get($hits, '0.source_locator.start_byte'));
+        $this->assertSame(17, data_get($hits, '0.source_locator.end_byte'));
+        $this->assertStringContainsString('/versions/' . $firstVersion->uid, $this->payloadString($hits[0], 'citation_url'));
+        $this->assertSame([], $findPassages('private-original-create'));
+
+        $firstVersion->forceFill(['extracted_text' => 'refreshedpassevidence'])->save();
+        $this->assertSame([], $findPassages('firstmcppdfneedle'));
+        app(PassageMaintenance::class)->backfill(1, PassageExtractor::REVISION);
+        $this->assertSame(['refreshedpassevidence'], array_column($findPassages('refreshedpassevidence'), 'excerpt'));
+        config(['pdf_processor.enabled' => false]);
+        $this->assertSame([], $findPassages('refreshedpassevidence'));
+        config(['pdf_processor.enabled' => true]);
 
         $secondPdf = "%PDF-1.7\nprivate-original-replacement\n%%EOF";
         $replacement = $this->successfulToolPayload($this->callTool($token, 'replace_pdf', [
@@ -422,6 +461,10 @@ final class McpBinaryArtifactContractTest extends McpTestCase
         $this->assertSame($secondPdf, Storage::disk('artifacts')->get($secondVersion->content_storage_path));
         $this->assertSame('secondmcppdfneedle', $secondVersion->extracted_text);
         $this->assertSame(3, $this->payloadArray($replacement, 'pdf')['page_count']);
+        $this->assertSame([], $findPassages('refreshedpassevidence'));
+        $partial = $findPassages('secondmcppdfneedle');
+        $this->assertCount(1, $partial);
+        $this->assertTrue($partial[0]['index_limited']);
 
         $reverted = $this->successfulToolPayload($this->callTool($token, 'revert', [
             'page_uid' => $page->uid,
@@ -436,6 +479,7 @@ final class McpBinaryArtifactContractTest extends McpTestCase
         $this->assertSame($firstVersion->content_hash, $restored->content_hash);
         $this->assertSame('restoredmcppdfneedle', $restored->extracted_text);
         $this->assertSame(2, $this->payloadArray($reverted, 'pdf')['page_count']);
+        $this->assertSame([$restored->uid], array_column($findPassages('restoredmcppdfneedle'), 'version_uid'));
         $this->assertSame(3, PdfVersionFact::query()->count());
         Http::assertSentCount(3);
     }
@@ -458,7 +502,7 @@ final class McpBinaryArtifactContractTest extends McpTestCase
         $page->forceFill(['type' => PageType::Pdf])->save();
         $token = $this->issueToken($service, [McpAccessTokenIssuer::SCOPE_READ])->plainTextToken;
 
-        foreach ([[], ['provenance']] as $include) {
+        foreach ([[], ['provenance'], ['text']] as $include) {
             $error = $this->toolErrorPayload($this->callTool($token, 'read', [
                 'page_uid' => $page->uid,
                 'include' => $include,

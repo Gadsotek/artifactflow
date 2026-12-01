@@ -6,9 +6,11 @@ namespace App\Application\ExternalSharing;
 
 use App\Application\PageCatalog\PageAccess;
 use App\Application\PageCatalog\PageFinder;
+use App\Domain\DomainRuleViolation;
 use App\Domain\ExternalSharing\ExternalShareSessionKind;
 use App\Models\ExternalShare;
 use App\Models\ExternalShareSession;
+use App\Models\Page;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -33,6 +35,7 @@ final readonly class ListExternalShares
         int $pageSize = 50,
         ?CarbonImmutable $beforeCreatedAt = null,
         ?string $beforeUid = null,
+        bool $forMcp = false,
     ): ExternalShareInventoryPage {
         if ($pageSize < 1 || $pageSize > 100) {
             throw new InvalidArgumentException('External share inventory page size must be between 1 and 100.');
@@ -43,7 +46,11 @@ final readonly class ListExternalShares
         }
 
         $page = PageFinder::requireByUid($pageUid);
-        $this->ensureHumanAccessManager($actor, $page);
+        if ($forMcp) {
+            $this->ensureMcpOwner($actor, $page);
+        } else {
+            $this->ensureHumanAccessManager($actor, $page);
+        }
         $now = CarbonImmutable::now();
         $items = [];
         $query = ExternalShare::query()
@@ -102,6 +109,7 @@ final readonly class ListExternalShares
                 lastViewedAt: $share->last_viewed_at,
                 viewSessionCount: $share->view_session_count,
                 hasOpenViewSession: isset($openViewSessions[$share->uid]),
+                pinnedVersionUid: $share->pinned_version_uid,
             );
         }
 
@@ -110,6 +118,25 @@ final readonly class ListExternalShares
             hasMore: $hasMore,
             activeCount: $this->activeShares->countForPage($page->uid, $now),
         );
+    }
+
+    public function forMcp(User $actor, string $pageUid, int $limit, ?string $cursorUid): ExternalShareInventoryPage
+    {
+        $page = PageFinder::requireByUid($pageUid);
+        $this->ensureMcpOwner($actor, $page);
+        $cursor = $cursorUid === null ? null : ExternalShare::query()->whereKey($cursorUid)->where('page_uid', $pageUid)->first(['uid', 'created_at']);
+        if ($cursorUid !== null && $cursor === null) {
+            throw new DomainRuleViolation('Invalid external share cursor.');
+        }
+
+        return $this->forPage($actor, $pageUid, $limit, $cursor?->created_at, $cursor?->uid, forMcp: true);
+    }
+
+    private function ensureMcpOwner(User $actor, Page $page): void
+    {
+        if (!$this->access->canManageOwnedPageViaMcp($actor, $page)) {
+            throw new AuthorizationException('The page is unavailable.');
+        }
     }
 
     private function ensureHumanAccessManager(User $actor, \App\Models\Page $page): void

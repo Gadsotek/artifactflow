@@ -26,6 +26,7 @@ final readonly class ExternalShareInventoryItem
         public ?CarbonImmutable $lastViewedAt,
         public int $viewSessionCount,
         public bool $hasOpenViewSession,
+        public ?string $pinnedVersionUid = null,
     ) {
     }
 }

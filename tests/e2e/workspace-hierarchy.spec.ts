@@ -59,6 +59,7 @@ async function createWorkspace(page: Page, name: string, parentName: string | nu
 }
 
 async function switchWorkspace(page: Page, name: string): Promise<void> {
+  await page.getByRole('searchbox', { name: 'Find a workspace' }).fill(name);
   await page.locator('[data-workspace-depth]').filter({ hasText: name }).click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 }
@@ -140,6 +141,134 @@ async function openInheritedPreview(
   return { context, page: memberPage, frame, signedPreviewUrl };
 }
 
+async function measureDisclosure(toggle: Locator) {
+  return toggle.evaluate(async (control: HTMLElement) => {
+    const item = control.closest('li')!;
+    const height = () => item.getBoundingClientRect().height;
+    const before = height();
+    control.click();
+    const first = height();
+    const samples: number[] = [];
+    const deadline = performance.now() + 400;
+    await new Promise<void>((resolve) => {
+      function sample(now: number) {
+        samples.push(height());
+        if (now < deadline) requestAnimationFrame(sample);
+        else resolve();
+      }
+      requestAnimationFrame(sample);
+    });
+    const after = height();
+    return {
+      change: after - before,
+      intermediate: samples.some((h) => h > Math.min(before, after) + 1 && h < Math.max(before, after) - 1),
+      immediate: Math.abs(first - after) < 1,
+    };
+  });
+}
+
+test('workspace menu folds branches, opens the current path, and finds folded workspaces', async ({ page }) => {
+  test.setTimeout(90_000);
+  const suffix = randomUUID().replaceAll('-', '');
+  const email = `workspace-menu-${suffix}@example.test`;
+  const password = `af${suffix}`;
+  runAppCommand(
+    `php artisan artifactflow:create-user --name=WorkspaceMenu --email=${email} --password=${password}`,
+  );
+  await login(page, email, password);
+  await createWorkspace(page, 'Payments', null);
+  await createWorkspace(page, 'Swiss payments', 'Payments');
+  await createWorkspace(page, 'Reporting', null);
+  await createWorkspace(page, 'Accrual reports', 'Reporting');
+  await createWorkspace(page, 'Invoices', 'Reporting');
+  await createWorkspace(page, 'Monthly totals', 'Invoices');
+  await createWorkspace(page, 'Core', null);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
+
+  const menu = page.locator('[data-workspace-navigation]');
+  const search = menu.getByRole('searchbox', { name: 'Find a workspace' });
+  const reporting = menu.getByRole('button', { name: 'Child workspaces in Reporting', exact: true });
+  const invoices = menu.getByRole('button', { name: 'Child workspaces in Invoices', exact: true });
+  const accrual = menu.getByText('Accrual reports', { exact: true });
+  const totals = menu.getByText('Monthly totals', { exact: true });
+  const empty = menu.getByText('No matching workspaces.');
+
+  await expect(menu.locator('[data-workspace-label="Reporting"] [data-workspace-page-count]')).toHaveText('0');
+  await expect(reporting).toBeEnabled();
+  await expect(accrual).toBeHidden();
+  await expect(totals).toBeHidden();
+  const opening = await measureDisclosure(reporting);
+  expect(opening.change).toBeGreaterThan(20);
+  expect(opening.intermediate).toBe(true);
+  const closing = await measureDisclosure(reporting);
+  expect(closing.change).toBeLessThan(-20);
+  expect(closing.intermediate).toBe(true);
+  const core = menu.locator('[data-workspace-option]').filter({ has: page.getByText('Core', { exact: true }) });
+  await expect(core.locator('[data-workspace-page-count]')).toHaveText('0');
+  await expect(core.locator('[aria-expanded]')).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect((await measureDisclosure(reporting)).immediate).toBe(true);
+  expect((await measureDisclosure(reporting)).immediate).toBe(true);
+  await menu.screenshot({ path: 'storage/framework/testing/workspace-menu-folded.png' });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await reporting.press('Space');
+  await expect(accrual).toBeVisible();
+  await expect(menu.locator('[data-workspace-label="Invoices"] [data-workspace-page-count]')).toHaveText('0');
+  await expect(totals).toBeHidden();
+  await invoices.press('Enter');
+  await expect(totals).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Core', exact: true })).toBeVisible();
+  await reporting.click();
+  await expect(totals).toBeHidden();
+
+  await search.fill('  MONTHLY  ');
+  await expect(totals).toBeVisible();
+  await expect(accrual).toBeHidden();
+  await search.fill('no such workspace');
+  await expect(empty).toBeVisible();
+  await search.fill('');
+  await expect(empty).toBeHidden();
+  await expect(accrual).toBeHidden();
+  await reporting.click();
+  await expect(totals).toBeVisible();
+  await menu.getByText('Reporting', { exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Reporting', exact: true })).toBeVisible();
+  await expect(accrual).toBeVisible();
+  await expect(totals).toBeHidden();
+  await invoices.click();
+  await expect(totals).toBeVisible();
+  await menu.screenshot({ path: 'storage/framework/testing/workspace-menu-expanded.png', animations: 'disabled' });
+
+  await page.goto('/pages?workspace_uid=all');
+  await expect(menu.getByRole('link', { name: 'All accessible workspaces' })).toHaveAttribute('aria-current', 'true');
+  await expect(accrual).toBeHidden();
+  // A fast typist can use the server-rendered input before its JavaScript arrives.
+  await page.route('**/assets/workspace-navigation-*.js', async (route) => {
+    await search.fill('monthly');
+    await route.continue();
+  }, { times: 1 });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(search).toHaveValue('monthly');
+  await expect(totals).toBeVisible();
+  await menu.getByRole('link', { name: 'Monthly totals', exact: true }).click();
+  await expect(menu.getByRole('link', { name: 'Monthly totals', exact: true })).toHaveAttribute('aria-current', 'true');
+  await expect(accrual).toBeVisible();
+  await expect(invoices).toBeVisible();
+  await expect(totals).toBeVisible();
+  await expect(menu.getByText('Swiss payments', { exact: true })).toBeHidden();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 660 });
+    const layout = await menu.evaluate((aside) => ({
+      border: getComputedStyle(aside).borderTopWidth,
+      scrollContainers: [aside, ...aside.querySelectorAll('ul')].filter((element) =>
+        ['auto', 'scroll'].includes(getComputedStyle(element).overflowY),
+      ).length,
+    }));
+    expect(layout).toEqual({ border: '0px', scrollContainers: 0 });
+  }
+});
+
 test('creates, navigates, and reparents a three-level workspace tree', async ({ page }) => {
   test.setTimeout(90_000);
 
@@ -189,6 +318,43 @@ test('creates, navigates, and reparents a three-level workspace tree', async ({ 
     'data-workspace-depth',
     '0',
   );
+});
+
+test('Library search includes child pages when scoped to their parent workspace', async ({ page }) => {
+  test.setTimeout(90_000);
+
+  const suffix = randomUUID().replaceAll('-', '').slice(0, 10);
+  const email = `workspace-search-${suffix}@example.test`;
+  const password = `af${randomUUID().replaceAll('-', '')}`;
+  const parent = `Finance ${suffix}`;
+  const child = `Accounting export ${suffix}`;
+  const title = `Abacus export ${suffix}`;
+
+  runAppCommand(
+    `php artisan artifactflow:create-user --name=WorkspaceSearchE2E --email=${email} --password=${password}`,
+  );
+  await login(page, email, password);
+  await createWorkspace(page, parent, null);
+  await createWorkspace(page, child, parent);
+  await createHtmlArtifact(page, child, title, `abacus-${suffix}`);
+
+  await page.getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('link', { name: 'Library', exact: true }).click();
+  const workspaceScope = page.getByRole('combobox', { name: 'Workspace', exact: true });
+  await expect(workspaceScope).toHaveValue('all');
+  await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(title);
+  await page.getByRole('button', { name: 'Search pages' }).click();
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  await expect(page.getByText('Showing 1 of 1 artifact', { exact: true })).toBeVisible();
+
+  await workspaceScope.selectOption({ label: parent });
+  await page.getByRole('button', { name: 'Search pages' }).click();
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  await expect(page.getByText('Showing 1 of 1 artifact', { exact: true })).toBeVisible();
+  const workspaceMenu = page.getByRole('complementary', { name: 'Workspaces' });
+  await expect(workspaceMenu.locator(`[data-workspace-label="${parent}"] [data-workspace-page-count]`)).toHaveText('1');
+  await expect(workspaceMenu.locator(`[data-workspace-label="${child}"] [data-workspace-page-count]`)).toHaveText('1');
+  await expect(workspaceScope).toBeVisible();
 });
 
 test('parent membership removal invalidates a loaded descendant preview @artifact-security', async ({

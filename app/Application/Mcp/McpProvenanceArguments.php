@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\Mcp;
 
+use App\Application\PageCatalog\PageVersionChangeSummaryRules;
 use App\Application\Provenance\ExternalOriginReferenceInput;
 use App\Application\Provenance\ProducerAssertionInput;
 use App\Application\Provenance\ProducerClaimExtension;
+use App\Application\Provenance\VersionGrounding;
 use App\Application\Provenance\VersionProvenanceInput;
 use App\Application\Provenance\VersionProvenanceRules;
 use App\Domain\DomainRuleViolation;
@@ -36,7 +38,33 @@ final readonly class McpProvenanceArguments
             $producers[] = $this->producer($producer);
         }
 
-        return new VersionProvenanceInput($producers);
+        $sources = [];
+        foreach ($provenance->objectList('based_on', 8) as $source) {
+            $source->rejectUnknown(['kind', 'ref', 'version', 'date']);
+            $kind = $this->boundedRequired($source, 'kind', 32);
+            if (!in_array($kind, VersionGrounding::KINDS, true)) {
+                throw new DomainRuleViolation('Grounding source kind is unsupported.');
+            }
+            $entry = ['kind' => $kind];
+            foreach (['ref' => 191, 'version' => 120] as $field => $limit) {
+                $value = $this->boundedNullable($source, $field, $limit);
+                if ($value !== null) {
+                    app(PageVersionChangeSummaryRules::class)->normalize($value);
+                    $entry[$field] = $value;
+                }
+            }
+            $date = $source->calendarDate('date');
+            if ($date !== null) {
+                $entry['date'] = $date->toDateString();
+            }
+            $sources[] = $entry;
+        }
+        $verifiedAt = $provenance->calendarDate('verified_at');
+        if ($verifiedAt !== null && ($sources === [] || $verifiedAt->isFuture() && !$verifiedAt->isToday())) {
+            throw new DomainRuleViolation('Grounding verification requires a source and a date no later than today.');
+        }
+
+        return new VersionProvenanceInput($producers, $sources === [] ? null : new VersionGrounding($sources, $verifiedAt));
     }
 
     private function producer(McpToolArguments $arguments): ProducerAssertionInput

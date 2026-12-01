@@ -17,11 +17,11 @@ final readonly class McpPageReferenceView implements McpWirePayload
     /**
      * @return array{uid: string, title: array<string, mixed>}
      */
-    public function toWire(): array
+    public function toWire(bool $includeNotice = true): array
     {
         return [
             'uid' => $this->uid,
-            'title' => $this->title->toWire(),
+            'title' => $this->title->toWire($includeNotice),
         ];
     }
 }

@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'supersession_deprecates' => (bool) env('PAGE_SUPERSESSION_DEPRECATES', true),
+    'mcp_self_confirm_supersession' => (bool) env('PAGE_MCP_SELF_CONFIRM_SUPERSESSION', false),
+    'search_query_aliases' => env('PAGE_SEARCH_QUERY_ALIASES', ''),
     'max_markdown_bytes' => (int) env('PAGE_MARKDOWN_MAX_BYTES', 5 * 1024 * 1024),
     'max_html_bytes' => (int) env('PAGE_HTML_MAX_BYTES', 5 * 1024 * 1024),
     'max_image_bytes' => (int) env('PAGE_IMAGE_MAX_BYTES', 5 * 1024 * 1024),

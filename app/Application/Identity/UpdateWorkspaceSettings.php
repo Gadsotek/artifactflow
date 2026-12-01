@@ -8,7 +8,6 @@ use App\Application\Audit\AuditLogger;
 use App\Application\Events\DomainEventRecorder;
 use App\Application\PageCatalog\PageAccess;
 use App\Application\PageCatalog\PageAccessRevision;
-use App\Application\PageCatalog\PageSearchVectorUpdater;
 use App\Domain\DomainRuleViolation;
 use App\Domain\Events\DomainEventType;
 use App\Domain\Identity\WorkspaceType;
@@ -17,14 +16,12 @@ use App\Models\Workspace;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Throwable;
 
 final readonly class UpdateWorkspaceSettings
 {
     public function __construct(
         private DomainEventRecorder $events,
         private AuditLogger $audit,
-        private PageSearchVectorUpdater $searchVectors,
         private WorkspaceAccess $workspaceAccess,
         private WorkspaceAuthorityImpact $authorityImpact,
         private PageAccessRevision $revisions,
@@ -87,33 +84,12 @@ final readonly class UpdateWorkspaceSettings
             if ($previousName !== $name) {
                 $workspaceUid = $workspace->uid;
 
-                // Refresh the workspace's page search vectors AFTER commit rather
-                // than inside this transaction. Running it here would issue
-                // `UPDATE pages ... WHERE workspace_uid = ?`, write-locking every
-                // page row while this transaction already holds the workspace row
-                // lock -- the reverse of the page-then-workspace order used by
-                // version append, hard delete, and moves. Two of those running
-                // concurrently would deadlock. Deferring keeps the rename
-                // transaction to just the workspace row, and the post-commit
-                // refresh only ever locks page rows (it reads the workspace name
-                // without a row lock), so no cross-table lock cycle is possible.
                 DB::afterCommit(function () use ($workspaceUid): void {
-                    // Set the cooldown first so its throttle window opens the moment
-                    // the rename commits, not only after the slower page refresh.
                     Cache::put(
                         $this->renameCooldownCacheKey($workspaceUid),
                         true,
                         $this->renameCooldownSeconds(),
                     );
-
-                    // The rename is already committed; a transient search-vector
-                    // refresh failure must not turn it into a post-commit 500.
-                    // Stale vectors self-heal on the next page edit or a reindex.
-                    try {
-                        $this->searchVectors->refreshWorkspace($workspaceUid);
-                    } catch (Throwable $exception) {
-                        report($exception);
-                    }
                 });
             }
 

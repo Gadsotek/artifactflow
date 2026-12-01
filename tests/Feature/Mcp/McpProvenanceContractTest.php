@@ -197,6 +197,19 @@ final class McpProvenanceContractTest extends McpTestCase
             'data',
         ));
 
+        $compact = $this->successfulToolPayload($this->callTool($token, 'read', [
+            'page_uid' => $pageUid,
+            'untrusted_format' => 'declared',
+        ], $agentSessionId));
+        $this->assertSame('Provenance Agent', data_get($compact, 'provenance.version_ingest.actor_name'));
+        $this->assertSame('claude-opus-5-2-20260715', data_get($compact, 'provenance.producers.0.model_id'));
+        $this->assertSame('abc123', data_get($compact, 'provenance.producers.0.references.0.ref'));
+        $fields = $this->payloadArray($this->payloadArray($compact, 'untrusted'), 'fields');
+        $this->assertContains('provenance.version_ingest.actor_name', $fields);
+        $this->assertContains('provenance.producers[].model_id', $fields);
+        $this->assertContains('provenance.producers[].references[].ref', $fields);
+        $this->assertSame('text/markdown', data_get($compact, 'content.media_type'));
+
         $search = $this->successfulToolPayload($this->callTool($token, 'search', [
             'ai_provider' => 'anthropic',
             'ai_model_query' => 'opus',

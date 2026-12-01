@@ -26,6 +26,7 @@ final readonly class McpCreateCategoryTool
             $category = $this->createCategory->handle($actor, new CreateCategoryCommand(
                 workspaceUid: $input->workspaceUid,
                 name: $input->name,
+                reuseExisting: true,
             ));
 
             return McpToolResult::success(new McpCategoryCreatedPayload(new McpCategoryView(
@@ -33,7 +34,7 @@ final readonly class McpCreateCategoryTool
                 name: new McpUntrustedText($category->name),
                 slug: new McpUntrustedText($category->slug),
                 workspaceUid: $category->workspace_uid,
-            )));
+            ), $input->untrustedFormat));
         }, authorizationResource: McpNotFoundResource::Workspace);
     }
 }

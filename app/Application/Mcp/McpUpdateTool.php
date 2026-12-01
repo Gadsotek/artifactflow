@@ -11,6 +11,7 @@ use App\Application\PageCatalog\UpdatePageContentCommand;
 use App\Domain\DomainRuleViolation;
 use App\Domain\PageCatalog\PageType;
 use App\Domain\PageCatalog\PageVersionSource;
+use App\Models\McpAccessToken;
 use App\Models\Page;
 use App\Models\User;
 
@@ -28,8 +29,11 @@ final readonly class McpUpdateTool
     ) {
     }
 
-    public function handle(User $actor, McpUpdateContentInput $input): McpToolResult
+    public function handle(User $actor, McpAccessToken $token, McpUpdateContentInput $input): McpToolResult
     {
+        if ($input->relations !== [] && !$token->hasScope(McpAccessTokenIssuer::SCOPE_ORGANIZE)) {
+            return McpToolResult::error(McpToolError::insufficientScope('The mcp:organize scope is required to declare relations.'));
+        }
         $page = $this->pages->editablePage($actor, $input->pageUid);
 
         if (!$page instanceof Page) {
@@ -41,20 +45,27 @@ final readonly class McpUpdateTool
                 throw new DomainRuleViolation('Binary content must be replaced through a dedicated authenticated upload.');
             }
 
-            $version = $this->updatePageContent->handle($actor, new UpdatePageContentCommand(
+            $outcome = $this->updatePageContent->handleWithOutcome($actor, new UpdatePageContentCommand(
                 pageUid: $page->uid,
                 content: $input->content,
                 source: PageVersionSource::Mcp,
                 baseVersionUid: $input->baseVersionUid,
                 provenance: $input->provenance,
                 changeSummary: $input->changeSummary,
+                relations: $input->relations,
             ));
+            $version = $outcome->version;
 
             return McpToolResult::success(new McpVersionWrittenPayload(
                 pageUid: $page->uid,
                 versionUid: $version->uid,
                 currentVersionUid: $version->uid,
                 storedProvenance: $this->storedProvenance->forVersion($version),
+                status: $outcome->status->value,
+                statusChanged: $outcome->statusChanged,
+                contentUnchanged: $outcome->contentUnchanged,
+                warnings: array_column($version->scan_findings ?? [], 'code'),
+                format: $input->untrustedFormat,
             ));
         });
     }

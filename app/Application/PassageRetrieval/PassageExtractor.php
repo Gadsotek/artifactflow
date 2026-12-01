@@ -22,7 +22,7 @@ final readonly class PassageExtractor
 
     public function extract(PageType $type, string $source): PassageExtraction
     {
-        if ($source === '' || !in_array($type, [PageType::Markdown, PageType::HtmlArtifact], true)) {
+        if ($source === '' || !in_array($type, PassageSources::AUTHORED, true)) {
             return new PassageExtraction(ExtractionOutcome::Empty, []);
         }
 

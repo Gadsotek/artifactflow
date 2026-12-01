@@ -9,32 +9,29 @@ use App\Domain\DomainRuleViolation;
 use App\Domain\PageCatalog\PageContentEncoding;
 use App\Models\Page;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Support\Str;
 
 final readonly class TagSynchronizer
 {
+    public const int MAX_NAME_LENGTH = 80;
+
     public function __construct(
         private InstallationLimitSettings $limits,
+        private TagVocabulary $vocabulary,
     ) {
     }
 
     /**
      * @param list<string> $tagNames
      */
-    public function sync(Page $page, array $tagNames, string $createdByUserUid): void
+    public function sync(Page $page, array $tagNames, User $actor): void
     {
         $tagUids = [];
+        $current = $page->tags()->get()->keyBy(static fn (Tag $tag): string => $tag->name);
 
         foreach ($this->uniqueNormalizedNames($tagNames) as $name) {
-            $slug = Str::slug($name);
-            $tag = Tag::query()->firstOrCreate(
-                ['slug' => $slug],
-                [
-                    'name' => $name,
-                    'created_by_user_uid' => $createdByUserUid,
-                ],
-            );
-
+            $tag = $current->get($name) ?? $this->vocabulary->resolve($actor, $page->workspace_uid, $name);
             $tagUids[] = $tag->uid;
         }
 
@@ -63,7 +60,7 @@ final readonly class TagSynchronizer
                 throw new DomainRuleViolation('Tag names must not contain control characters or invalid text.');
             }
 
-            if (mb_strlen($normalizedName) > 80) {
+            if (mb_strlen($normalizedName) > self::MAX_NAME_LENGTH) {
                 throw new DomainRuleViolation('Tag names must be 80 characters or fewer.');
             }
 

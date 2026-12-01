@@ -6,6 +6,7 @@ namespace App\Application\Mcp\Input;
 
 use App\Application\Mcp\McpProvenanceArguments;
 use App\Application\Mcp\McpToolArguments;
+use App\Application\Mcp\McpUntrustedFormat;
 use App\Application\Provenance\VersionProvenanceInput;
 
 final readonly class McpReplaceImageInput
@@ -17,6 +18,7 @@ final readonly class McpReplaceImageInput
         public string $mediaType,
         public string $changeSummary,
         public ?VersionProvenanceInput $provenance,
+        public McpUntrustedFormat $untrustedFormat,
     ) {
     }
 
@@ -31,6 +33,7 @@ final readonly class McpReplaceImageInput
             mediaType: $arguments->requiredString('media_type'),
             changeSummary: $arguments->requiredString('change_summary'),
             provenance: $provenance->fromArguments($arguments),
+            untrustedFormat: McpUntrustedFormat::fromArguments($arguments),
         );
     }
 }

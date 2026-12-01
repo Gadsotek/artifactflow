@@ -22,22 +22,7 @@ final readonly class McpImageUpload
 
     public function decode(string $encoded, string $declaredMediaType): string
     {
-        $maxEncodedBytes = 4 * intdiv($this->limits->maxUploadBytes() + 2, 3);
-
-        if (strlen($encoded) > $maxEncodedBytes || preg_match('/\s/', $encoded) === 1) {
-            throw new DomainRuleViolation('Argument [image_base64] must be canonical Base64 within the configured size limit.');
-        }
-
-        $decoded = base64_decode($encoded, true);
-
-        if (
-            !is_string($decoded)
-            || $decoded === ''
-            || strlen($decoded) > $this->limits->maxUploadBytes()
-            || base64_encode($decoded) !== $encoded
-        ) {
-            throw new DomainRuleViolation('Argument [image_base64] must be canonical Base64 within the configured size limit.');
-        }
+        $decoded = McpBase64Upload::decode($encoded, 'image_base64', $this->limits->maxUploadBytes());
 
         $image = $this->inspector->inspectUpload($decoded);
 

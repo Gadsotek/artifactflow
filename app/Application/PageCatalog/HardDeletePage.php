@@ -7,6 +7,7 @@ namespace App\Application\PageCatalog;
 use App\Application\Audit\AuditLogger;
 use App\Application\Events\DomainEventRecorder;
 use App\Application\Identity\ActorId;
+use App\Application\Mcp\McpRequestContext;
 use App\Domain\DomainRuleViolation;
 use App\Domain\Events\DomainEventType;
 use App\Models\Page;
@@ -26,6 +27,8 @@ final readonly class HardDeletePage
         private AuditLogger $audit,
         private WorkspaceStorageQuota $storageQuota,
         private PageVersionStorage $versionStorage,
+        private McpPageDeletionApprovals $mcpApprovals,
+        private McpRequestContext $mcp,
     ) {
     }
 
@@ -35,9 +38,9 @@ final readonly class HardDeletePage
     public function handle(User $actor, HardDeletePageCommand $command): void
     {
         $actorUid = ActorId::fromUser($actor);
-        $page = PageFinder::requireByUid($command->pageUid);
+        $page = Page::query()->find($command->pageUid);
 
-        if (!$this->access->canHardDelete($actor, $page)) {
+        if ($page === null || !$this->allowed($actor, $page, $command)) {
             throw new AuthorizationException('You cannot permanently delete this page.');
         }
 
@@ -62,7 +65,7 @@ final readonly class HardDeletePage
             // still block the delete rather than let a stale grant tear the page down.
             $this->access->flushCache();
 
-            if (!$this->access->canHardDelete($actor, $page)) {
+            if (!$this->allowed($actor, $page, $command)) {
                 throw new AuthorizationException('You cannot permanently delete this page.');
             }
 
@@ -74,6 +77,11 @@ final readonly class HardDeletePage
             // page lock, so no child can be attached between here and the delete.
             $this->ensurePageHasNoChildren($page);
             $this->storageQuota->lockWorkspaceForStorageUpdate($page->workspace_uid);
+            $mcpMetadata = $command->mcpRequestUid === null ? [] : [
+                ...$this->mcp->auditMetadata(),
+                'mcp_deletion_request_uid' => $command->mcpRequestUid,
+                'approved_by_user_uid' => $this->mcpApprovals->requireApproval($page, $command->mcpRequestUid),
+            ];
             $deletedBytes = $this->storageQuota->storedPageBytes($page);
 
             // Snapshot versions and grants UNDER the page lock. The append path locks the
@@ -108,6 +116,7 @@ final readonly class HardDeletePage
                     'status' => $page->status->value,
                     'version_count' => $versions->count(),
                     'access_grant_count' => $accessGrantCount,
+                    ...$mcpMetadata,
                 ],
             );
 
@@ -125,6 +134,7 @@ final readonly class HardDeletePage
                     'status' => $page->status->value,
                     'version_count' => $versions->count(),
                     'access_grant_count' => $accessGrantCount,
+                    ...$mcpMetadata,
                 ],
             );
 
@@ -138,6 +148,13 @@ final readonly class HardDeletePage
         if ($storagePaths !== [] && !$this->artifactContentDeleter->deleteMany($storagePaths)) {
             $this->recordArtifactDeletionFailure($page, $actorUid, count($storagePaths));
         }
+    }
+
+    private function allowed(User $actor, Page $page, HardDeletePageCommand $command): bool
+    {
+        return $command->mcpRequestUid === null
+            ? $this->access->canHardDelete($actor, $page)
+            : $this->mcpApprovals->canRequest($actor, $page);
     }
 
     private function ensurePageHasNoChildren(Page $page): void

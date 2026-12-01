@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\PageCatalog;
 
+use App\Domain\PageCatalog\PageStatus;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Tag;
@@ -30,10 +31,10 @@ final readonly class PageFilterTaxonomy
     ) {
     }
 
-    public function forUser(User $actor, ?string $workspaceUid = null): PageFilterTaxonomyResult
+    public function forUser(User $actor, ?string $workspaceUid = null, bool $countPages = false): PageFilterTaxonomyResult
     {
         $query = Page::query()
-            ->select(['uid', 'workspace_uid', 'owner_user_uid', 'category_uid', 'access_mode'])
+            ->select(['uid', 'workspace_uid', 'owner_user_uid', 'category_uid', 'access_mode', 'status'])
             ->with(['accessGrants', 'category.workspace', 'tags'])
             ->orderBy('pages.uid');
         $visibilityScope = $this->visibility->apply($query, $actor);
@@ -60,18 +61,27 @@ final readonly class PageFilterTaxonomy
         }
         /** @var array<string, Tag> $tags */
         $tags = [];
+        $categoryCounts = [];
+        $tagCounts = [];
 
         foreach ($query->lazyById(200, 'pages.uid', 'uid') as $page) {
             if (!$this->access->canView($actor, $page)) {
                 continue;
             }
 
+            $countPage = $countPages && $page->status !== PageStatus::Archived;
             if ($page->category instanceof Category) {
                 $categories[$page->category->uid] = $page->category;
+                if ($countPage) {
+                    $categoryCounts[$page->category->uid] = ($categoryCounts[$page->category->uid] ?? 0) + 1;
+                }
             }
 
             foreach ($page->tags as $tag) {
                 $tags[$tag->uid] = $tag;
+                if ($countPage) {
+                    $tagCounts[$tag->uid] = ($tagCounts[$tag->uid] ?? 0) + 1;
+                }
             }
         }
 
@@ -83,6 +93,6 @@ final readonly class PageFilterTaxonomy
         $tagList = array_values($tags);
         usort($tagList, static fn (Tag $left, Tag $right): int => [$left->name, $left->uid] <=> [$right->name, $right->uid]);
 
-        return new PageFilterTaxonomyResult($categoryList, $tagList);
+        return new PageFilterTaxonomyResult($categoryList, $tagList, $categoryCounts, $tagCounts);
     }
 }

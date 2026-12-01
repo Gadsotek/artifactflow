@@ -8,6 +8,7 @@ use App\Application\Mcp\McpToolArguments;
 use App\Domain\DomainRuleViolation;
 use App\Domain\ExternalSharing\ExternalShareMode;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Throwable;
 
 final readonly class McpCreateExternalShareInput
@@ -16,6 +17,7 @@ final readonly class McpCreateExternalShareInput
         public string $pageUid,
         public ExternalShareMode $mode,
         public ?CarbonImmutable $expiresAt,
+        public ?string $versionUid,
     ) {
     }
 
@@ -28,11 +30,16 @@ final readonly class McpCreateExternalShareInput
         }
 
         $expiresAt = self::expiresAt($arguments->nullableString('expires_at'), $mode);
+        $versionUid = $arguments->has('version_uid') ? $arguments->requiredString('version_uid') : null;
+        if ($versionUid !== null && !Str::isUlid($versionUid)) {
+            throw new DomainRuleViolation('Argument [version_uid] must be a ULID.');
+        }
 
         return new self(
             pageUid: $arguments->requiredString('page_uid'),
             mode: $mode,
             expiresAt: $expiresAt,
+            versionUid: $versionUid,
         );
     }
 

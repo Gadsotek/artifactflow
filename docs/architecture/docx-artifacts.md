@@ -212,8 +212,8 @@ current profiles. Reprocess atomically replaces only the current derivative,
 facts, and search projection and deletes the abandoned generation after commit;
 it never mutates the original or appends a version.
 
-External sharing follows the latest version and sends only the validated PDF
-derivative. MCP `create_docx` and `replace_docx` require the normal create/update
+External sharing sends only the validated PDF derivative of the live or pinned
+version. MCP `create_docx` and `replace_docx` require the normal create/update
 scope plus `mcp:upload`. MCP read and read-authorized search return only bounded
 extracted text and safe conversion facts; search-only tokens receive catalog
 metadata without content-derived facts. Neither surface returns DOCX/PDF bytes,

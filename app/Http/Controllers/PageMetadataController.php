@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Application\PageCatalog\UpdatePageMetadata;
 use App\Application\PageCatalog\UpdatePageMetadataCommand;
 use App\Domain\DomainRuleViolation;
+use App\Domain\PageCatalog\PageHubScope;
 use App\Domain\PageCatalog\StalePageMetadataException;
 use App\Http\Requests\PageCatalog\UpdatePageMetadataRequest;
 use App\Models\Page;
@@ -38,6 +39,8 @@ final class PageMetadataController
                     parentPageUid: $request->nullableString('parent_page_uid'),
                     ownerUserUid: $request->string('owner_user_uid')->toString(),
                     tagNames: $request->tagNames(),
+                    isHub: $request->has('hub') ? $request->string('hub')->toString() !== 'none' : null,
+                    hubScope: PageHubScope::tryFrom($request->string('hub')->toString()),
                 ),
             );
         } catch (StalePageMetadataException $exception) {

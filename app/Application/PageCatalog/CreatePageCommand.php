@@ -8,6 +8,7 @@ use App\Application\Provenance\VersionProvenanceInput;
 use App\Domain\PageCatalog\PageStatus;
 use App\Domain\PageCatalog\PageType;
 use App\Domain\PageCatalog\PageVersionSource;
+use Carbon\CarbonImmutable;
 
 final readonly class CreatePageCommand
 {
@@ -30,6 +31,9 @@ final readonly class CreatePageCommand
         public ?string $categoryName = null,
         public ?VersionProvenanceInput $provenance = null,
         public ?string $changeSummary = null,
+        public ?CarbonImmutable $documentDate = null,
+        /** @var list<PageRelationDeclaration> */
+        public array $relations = [],
     ) {
     }
 }

@@ -7,6 +7,7 @@ namespace App\Application\PageCatalog;
 use App\Application\Audit\AuditLogger;
 use App\Application\Events\DomainEventRecorder;
 use App\Application\Identity\ActorId;
+use App\Application\Mcp\McpRequestContext;
 use App\Domain\Events\DomainEventType;
 use App\Domain\PageCatalog\PageStatus;
 use App\Models\Page;
@@ -22,6 +23,7 @@ final readonly class PageStatusChanger
         private PageSearchVectorUpdater $searchVectors,
         private PageAccess $access,
         private PageAccessRevision $accessRevision,
+        private McpRequestContext $mcp,
     ) {
     }
 
@@ -74,7 +76,12 @@ final readonly class PageStatusChanger
 
             $previousStatus = $lockedPage->status;
 
-            $lockedPage->forceFill(['status' => $newStatus])->save();
+            $attributes = ['status' => $newStatus];
+            if ($newStatus === PageStatus::Archived) {
+                $attributes['is_hub'] = false;
+                $attributes['hub_scope'] = \App\Domain\PageCatalog\PageHubScope::Workspace;
+            }
+            $lockedPage->forceFill($attributes)->save();
 
             if ($newStatus === PageStatus::Archived) {
                 $this->accessRevision->bump($lockedPage);
@@ -91,6 +98,7 @@ final readonly class PageStatusChanger
                     'previous_status' => $previousStatus->value,
                     'new_status' => $newStatus->value,
                     'changed_by_user_uid' => $actorUid,
+                    ...$this->mcp->auditMetadata(),
                 ],
             );
 
@@ -105,6 +113,7 @@ final readonly class PageStatusChanger
                     'workspace_uid' => $lockedPage->workspace_uid,
                     'previous_status' => $previousStatus->value,
                     'new_status' => $newStatus->value,
+                    ...$this->mcp->auditMetadata(),
                 ],
             );
 

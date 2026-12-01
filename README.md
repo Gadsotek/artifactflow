@@ -19,7 +19,7 @@ teams: a shared library of useful reports, calculators, dashboards, and document
 Colleagues use it in their browser without cloning repositories, running code
 locally, or configuring publication.
 
-![ArtifactFlow Home with search, recent pages, and favorites](site/assets/app-dashboard.jpg)
+![ArtifactFlow Home with Engineering expanded, recent pages, and favorites](site/assets/app-dashboard.jpg)
 
 Screenshots use fictional Northstar Labs content.
 
@@ -74,7 +74,7 @@ It does not run agents or provide simultaneous editing.
 <details>
 <summary>More screenshots</summary>
 
-![Library with nested workspaces](site/assets/app-library.jpg)
+![Library with nested workspace counts and team pages](site/assets/app-library.jpg)
 
 ![Quick page search](site/assets/app-quick-navigation.jpg)
 

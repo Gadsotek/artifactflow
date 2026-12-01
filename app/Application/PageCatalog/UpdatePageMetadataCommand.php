@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Application\PageCatalog;
 
+use App\Domain\PageCatalog\PageHubScope;
+use App\Domain\PageCatalog\PageStatus;
+use Carbon\CarbonImmutable;
+
 final readonly class UpdatePageMetadataCommand
 {
     /**
@@ -18,6 +22,13 @@ final readonly class UpdatePageMetadataCommand
         public ?string $parentPageUid,
         public string $ownerUserUid,
         public array $tagNames,
+        public bool $documentDateProvided = false,
+        public ?CarbonImmutable $documentDate = null,
+        public ?PageStatus $status = null,
+        /** @var list<PageRelationDeclaration> */
+        public array $relations = [],
+        public ?bool $isHub = null,
+        public ?PageHubScope $hubScope = null,
     ) {
     }
 }

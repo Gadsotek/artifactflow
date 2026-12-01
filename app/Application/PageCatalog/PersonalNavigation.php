@@ -21,7 +21,7 @@ final readonly class PersonalNavigation
     }
 
     /** @return list<NavigationPage> */
-    public function pages(User $actor, string $collection, string $search = '', ?string $workspaceUid = null): array
+    public function pages(User $actor, string $collection, string $search = '', ?string $workspaceUid = null, bool $editable = false): array
     {
         $query = Page::query()->select('pages.*', 'personal.favorited_at as navigation_favorited_at')
             ->with(['workspace', 'accessGrants'])
@@ -58,7 +58,7 @@ final readonly class PersonalNavigation
 
         // Apply exact authority before counting a result toward the limit.
         foreach ($query->orderBy('pages.uid')->lazy(100) as $page) {
-            if (!$this->access->canView($actor, $page)) {
+            if (!$this->access->canView($actor, $page) || ($editable && !$this->access->canEdit($actor, $page))) {
                 continue;
             }
 

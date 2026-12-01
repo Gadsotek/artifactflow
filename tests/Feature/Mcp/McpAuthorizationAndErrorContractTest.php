@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Mcp;
 
 use App\Application\Identity\CreateSharedWorkspace;
+use App\Application\Mcp\Input\McpSearchInput;
 use App\Application\Mcp\McpAccessTokenIssuer;
 use App\Application\PageCatalog\CreatePage;
 use App\Application\PageCatalog\CreatePageCommand;
@@ -195,6 +196,7 @@ final class McpAuthorizationAndErrorContractTest extends McpTestCase
     public function test_authenticated_mcp_requests_are_rate_limited_per_principal_across_tokens(): void
     {
         config([
+            'app.debug' => true,
             'rate_limits.mcp_pre_auth_per_minute' => 100,
             'rate_limits.mcp_per_minute' => 1,
         ]);
@@ -205,8 +207,15 @@ final class McpAuthorizationAndErrorContractTest extends McpTestCase
         $otherToken = $this->issueToken($otherService, [McpAccessTokenIssuer::SCOPE_SEARCH]);
 
         $this->postJsonRpc($firstToken->plainTextToken, 'tools/list', id: 'principal-first')->assertOk();
-        $this->postJsonRpc($secondToken->plainTextToken, 'tools/list', id: 'principal-second')
-            ->assertTooManyRequests();
+        $limited = $this->postJsonRpc($secondToken->plainTextToken, 'tools/list', id: 'principal-second')
+            ->assertTooManyRequests()
+            ->assertJsonPath('jsonrpc', '2.0')
+            ->assertJsonPath('id', 'principal-second')
+            ->assertJsonPath('error.data.type', 'rate_limited')
+            ->assertJsonPath('error.data.retryable', true)
+            ->assertHeader('Retry-After')
+            ->assertJsonMissingPath('trace');
+        $this->assertSame((int) $limited->headers->get('Retry-After'), $limited->json('error.data.retry_after'));
         $this->postJsonRpc($otherToken->plainTextToken, 'tools/list', id: 'other-principal')->assertOk();
     }
 
@@ -237,7 +246,11 @@ final class McpAuthorizationAndErrorContractTest extends McpTestCase
         $tools->assertOk();
         $toolDefinitions = $tools->json('result.tools');
         $this->assertIsArray($toolDefinitions);
-        $this->assertCount(20, $toolDefinitions);
+        $this->assertCount(26, $toolDefinitions);
+        foreach (['find_related', 'list_external_shares', 'revoke_external_share', 'archive_page', 'delete_page'] as $newTool) {
+            $this->assertContains($newTool, array_column($toolDefinitions, 'name'));
+        }
+        $this->assertContains('list_versions', array_column($toolDefinitions, 'name'));
         $this->assertContains('list_taxonomy', array_column($toolDefinitions, 'name'));
         $this->assertContains('create_category', array_column($toolDefinitions, 'name'));
         $this->assertContains('create_tag', array_column($toolDefinitions, 'name'));
@@ -255,7 +268,7 @@ final class McpAuthorizationAndErrorContractTest extends McpTestCase
         $read = collect($toolDefinitions)->firstWhere('name', 'read');
         $this->assertIsArray($read);
         $this->assertSame(
-            ['content', 'provenance'],
+            ['content', 'provenance', 'text'],
             data_get($read, 'inputSchema.properties.include.items.enum'),
         );
         $requiredReadArguments = data_get($read, 'inputSchema.required');
@@ -270,7 +283,14 @@ final class McpAuthorizationAndErrorContractTest extends McpTestCase
         $this->assertNotContains('xlsx_range', $requiredReadArguments);
         $search = collect($toolDefinitions)->firstWhere('name', 'search');
         $this->assertIsArray($search);
-        $this->assertNull(data_get($search, 'inputSchema.properties.tag_uids.maxItems'));
+        $this->assertSame(McpSearchInput::MAX_TAGS, data_get($search, 'inputSchema.properties.tag_uids.maxItems'));
+        $this->assertSame('integer', data_get($search, 'inputSchema.properties.limit.type'));
+        $this->assertSame(10, data_get($search, 'inputSchema.properties.limit.default'));
+        $this->assertSame(20, data_get($search, 'inputSchema.properties.limit.maximum'));
+        $this->assertSame('string', data_get($search, 'inputSchema.properties.cursor.type'));
+        $this->assertFalse(data_get($search, 'inputSchema.additionalProperties'));
+        $this->assertSame(['wrapped', 'declared'], data_get($search, 'inputSchema.properties.untrusted_format.enum'));
+        $this->assertSame('wrapped', data_get($search, 'inputSchema.properties.untrusted_format.default'));
         $this->assertSame(
             [
                 PageType::Markdown->value,
@@ -303,8 +323,13 @@ final class McpAuthorizationAndErrorContractTest extends McpTestCase
         $this->assertIsArray($requiredCreateArguments);
         $this->assertContains('change_summary', $requiredCreateArguments);
         $createProperties = data_get($create, 'inputSchema.properties');
+        $this->assertSame(['draft', 'approved', 'deprecated'], data_get($createProperties, 'status.enum'));
         $this->assertIsArray($createProperties);
         $this->assertArrayHasKey('parent_page_uid', $createProperties);
+        $producerNameHelp = data_get($createProperties, 'provenance.properties.producers.items.properties.name.description');
+        $this->assertIsString($producerNameHelp);
+        $this->assertStringContainsString('rejected for AI', $producerNameHelp);
+        $this->assertStringContainsString('separate software producer', $producerNameHelp);
         $organize = collect($toolDefinitions)->firstWhere('name', 'organize');
         $this->assertIsArray($organize);
         $this->assertSame(
@@ -371,6 +396,10 @@ final class McpAuthorizationAndErrorContractTest extends McpTestCase
         $requiredRevertArguments = data_get($revert, 'inputSchema.required');
         $this->assertIsArray($requiredRevertArguments);
         $this->assertContains('change_summary', $requiredRevertArguments);
+        foreach ([$update, $revert] as $writeTool) {
+            $this->assertSame(['wrapped', 'declared'], data_get($writeTool, 'inputSchema.properties.untrusted_format.enum'));
+            $this->assertSame('wrapped', data_get($writeTool, 'inputSchema.properties.untrusted_format.default'));
+        }
         $updateDescription = collect($toolDefinitions)->firstWhere('name', 'update_description');
         $this->assertIsArray($updateDescription);
         $updateDescriptionSummary = $updateDescription['description'] ?? null;

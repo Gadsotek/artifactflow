@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $created_by_user_uid
  * @property string|null $extracted_text
  * @property string|null $source_text
+ * @property list<array{kind: string, ref?: string, version?: string, date?: string}>|null $grounding_sources
+ * @property \Carbon\CarbonImmutable|null $grounding_verified_at
  * @property User $creator
  * @property PdfVersionFact|null $pdfFacts
  * @property XlsxVersionFact|null $xlsxFacts
@@ -60,6 +62,8 @@ final class PageVersion extends Model
             'scan_status' => PageSecurityScanStatus::class,
             'scan_findings' => 'array',
             'source' => PageVersionSource::class,
+            'grounding_sources' => 'array',
+            'grounding_verified_at' => 'immutable_date',
         ];
     }
 

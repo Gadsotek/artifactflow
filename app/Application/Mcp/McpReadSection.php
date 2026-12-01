@@ -8,4 +8,5 @@ enum McpReadSection: string
 {
     case Content = 'content';
     case Provenance = 'provenance';
+    case Text = 'text';
 }

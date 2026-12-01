@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Application\PassageRetrieval;
 
+use App\Application\PageCatalog\PersistedPdfExtraction;
 use App\Domain\PageCatalog\PageType;
+use App\Domain\PageCatalog\PdfExtractionState;
 use App\Models\InstallationSettings;
 use App\Models\Page;
 use App\Models\PageVersion;
@@ -28,12 +30,22 @@ final readonly class PagePassageIndex
     /** @phpstan-impure */
     public function prepare(PageType $type, string $source): ?PreparedVersionPassages
     {
-        if (!in_array($type, [PageType::Markdown, PageType::HtmlArtifact], true)) {
-            return null;
-        }
+        return in_array($type, PassageSources::AUTHORED, true) ? $this->prepareSource($type, $source) : null;
+    }
 
+    /** @phpstan-impure */
+    public function prepareDocumentText(PageType $type, PersistedPdfExtraction $extraction): ?PreparedVersionPassages
+    {
+        return in_array($type, PassageSources::DOCUMENTS, true)
+            ? $this->prepareSource($type, $extraction->text, documentState: $extraction->state)
+            : null;
+    }
+
+    /** @phpstan-impure */
+    private function prepareSource(PageType $type, string $source, ?PdfExtractionState $documentState = null): ?PreparedVersionPassages
+    {
         try {
-            $prepare = function () use ($type, $source): ?PreparedVersionPassages {
+            $prepare = function () use ($type, $source, $documentState): ?PreparedVersionPassages {
                 $generation = $this->activeGeneration();
                 if ($generation === null) {
                     return null;
@@ -44,7 +56,11 @@ final readonly class PagePassageIndex
                     $generation,
                     PassageExtractor::REVISION,
                     hash('sha256', $source),
-                    $this->extractor->extract($type, $source),
+                    match ($documentState) {
+                        null => $this->extractor->extract($type, $source),
+                        PdfExtractionState::NoEmbeddedText => new PassageExtraction(ExtractionOutcome::Empty, []),
+                        default => (new ExtractedTextPassages())->extract($source, $documentState === PdfExtractionState::PartiallyIndexed),
+                    },
                 );
             };
 
@@ -57,6 +73,20 @@ final readonly class PagePassageIndex
 
             return null;
         }
+    }
+
+    public function prepareDocument(PageType $type, PageVersion $version): ?PreparedVersionPassages
+    {
+        $state = match ($type) {
+            PageType::Pdf => $version->pdfFacts()->first()?->extraction_state,
+            PageType::Docx => $version->docxFacts()->first()?->extraction_state,
+            default => null,
+        };
+        if ($state === null || $version->extracted_text === null) {
+            return null;
+        }
+
+        return $this->prepareDocumentText($type, new PersistedPdfExtraction($version->extracted_text, $state));
     }
 
     public function publish(string $pageUid, string $versionUid, PreparedVersionPassages $prepared): bool
@@ -109,8 +139,13 @@ final readonly class PagePassageIndex
             || $this->activeGeneration(lock: true) !== $prepared->generation) {
             return false;
         }
-        $sourceMatches = PageVersion::query()->whereKey($versionUid)->where('page_uid', $pageUid)
-            ->where('content_hash', $prepared->sourceHash)->exists();
+        $version = PageVersion::query()->whereKey($versionUid)->where('page_uid', $pageUid);
+        if (in_array($page->type, PassageSources::DOCUMENTS, true)) {
+            $text = $version->value('extracted_text');
+            $sourceMatches = is_string($text) && hash('sha256', $text) === $prepared->sourceHash;
+        } else {
+            $sourceMatches = $version->where('content_hash', $prepared->sourceHash)->exists();
+        }
         if (!$sourceMatches) {
             return false;
         }

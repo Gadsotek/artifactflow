@@ -300,12 +300,14 @@ final class PageCatalogSchemaTest extends TestCase
             title: 'Beta Page',
             slug: 'beta-page',
         );
+        $privateTagMigration = require base_path('database/migrations/2026_11_29_000001_scope_private_tag_reuse.php');
         $migration = require base_path('database/migrations/2026_07_13_000002_globalize_tags.php');
 
-        if (!is_object($migration)) {
-            $this->fail('Expected the global tag migration to return an object.');
+        if (!is_object($migration) || !is_object($privateTagMigration)) {
+            $this->fail('Expected both tag migrations to return objects.');
         }
 
+        (new ReflectionMethod($privateTagMigration, 'down'))->invoke($privateTagMigration);
         (new ReflectionMethod($migration, 'down'))->invoke($migration);
         $alphaTagUid = (string) Str::ulid();
         $betaTagUid = (string) Str::ulid();

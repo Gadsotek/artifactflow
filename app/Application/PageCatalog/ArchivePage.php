@@ -22,12 +22,15 @@ final readonly class ArchivePage
     /**
      * @throws AuthorizationException
      */
-    public function handle(User $actor, ArchivePageCommand $command): Page
+    public function handle(User $actor, ArchivePageCommand $command, bool $forMcp = false): Page
     {
-        $page = PageFinder::requireByUid($command->pageUid);
+        $page = $forMcp ? Page::query()->find($command->pageUid) : PageFinder::requireByUid($command->pageUid);
+        if ($page === null) {
+            throw new AuthorizationException('You cannot archive this page.');
+        }
 
-        $authorize = function (Page $page) use ($actor): void {
-            if (!$this->access->canArchive($actor, $page)) {
+        $authorize = function (Page $page) use ($actor, $forMcp): void {
+            if (!($forMcp ? $this->access->canManageOwnedPageViaMcp($actor, $page) : $this->access->canArchive($actor, $page))) {
                 throw new AuthorizationException('You cannot archive this page.');
             }
         };

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Mcp\Output;
 
+use App\Application\Mcp\McpUntrustedFormat;
 use App\Application\Mcp\McpWirePayload;
 
 final readonly class McpTaxonomyPayload implements McpWirePayload
@@ -15,6 +16,9 @@ final readonly class McpTaxonomyPayload implements McpWirePayload
     public function __construct(
         public array $categories,
         public array $tags,
+        public int $totalCount,
+        public ?string $nextCursor,
+        public McpUntrustedFormat $format,
     ) {
     }
 
@@ -23,7 +27,9 @@ final readonly class McpTaxonomyPayload implements McpWirePayload
      */
     public function toWire(): array
     {
-        return [
+        return McpDeclaredText::format([
+            'total_count' => $this->totalCount,
+            'next_cursor' => $this->nextCursor,
             'categories' => array_map(
                 static fn (McpCategoryView $category): array => $category->toWire(),
                 $this->categories,
@@ -32,6 +38,9 @@ final readonly class McpTaxonomyPayload implements McpWirePayload
                 static fn (McpTagView $tag): array => $tag->toWire(),
                 $this->tags,
             ),
-        ];
+        ], $this->format, [
+            'categories[].name', 'categories[].slug', 'categories[].workspace_name',
+            'tags[].name', 'tags[].slug',
+        ]);
     }
 }

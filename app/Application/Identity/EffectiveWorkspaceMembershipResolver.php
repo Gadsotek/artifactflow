@@ -208,6 +208,12 @@ final readonly class EffectiveWorkspaceMembershipResolver
      */
     public function workspaceUidsFor(string $userUid): array
     {
+        return array_keys($this->effectiveWorkspacesFor($userUid));
+    }
+
+    /** @return array<string, EffectiveWorkspaceMembership> */
+    public function effectiveWorkspacesFor(string $userUid): array
+    {
         /** @var list<string> $candidateWorkspaceUids */
         $candidateWorkspaceUids = WorkspaceAncestry::query()
             ->join(
@@ -227,13 +233,10 @@ final readonly class EffectiveWorkspaceMembershipResolver
             return [];
         }
 
-        $resolved = $this->resolveMany($userUid, $candidateWorkspaceUids);
-
-        return array_values(array_filter(
-            $candidateWorkspaceUids,
-            static fn (string $workspaceUid): bool => ($resolved[$workspaceUid] ?? null)?->role
-                instanceof WorkspaceRole,
-        ));
+        return array_filter(
+            $this->resolveMany($userUid, $candidateWorkspaceUids),
+            static fn (EffectiveWorkspaceMembership $membership): bool => $membership->role instanceof WorkspaceRole,
+        );
     }
 
     /**

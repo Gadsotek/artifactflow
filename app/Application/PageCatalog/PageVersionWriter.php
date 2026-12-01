@@ -94,8 +94,13 @@ final readonly class PageVersionWriter
     public function makeCurrent(Page $page, PageVersion $version, PreparedPageContent $prepared): void
     {
         $page->forceFill(['current_version_uid' => $version->uid])->save();
-        if ($prepared->passages !== null) {
-            $this->passageIndex->publish($page->uid, $version->uid, $prepared->passages);
+        $processing = $prepared->pdfProcessingResult ?? $prepared->docxProcessingResult?->pdf;
+        $passages = $prepared->passages;
+        if ($processing !== null) {
+            $passages = $this->passageIndex->prepareDocumentText($page->type, $this->pdfExtractionPersistence->fromResult($processing));
+        }
+        if ($passages !== null) {
+            $this->passageIndex->publish($page->uid, $version->uid, $passages);
         }
     }
 
@@ -187,6 +192,8 @@ final readonly class PageVersionWriter
                 'uid' => $versionUid,
                 'page_uid' => $page->uid,
                 'version_number' => $versionNumber,
+                'grounding_sources' => $provenance?->grounding?->sources,
+                'grounding_verified_at' => $provenance?->grounding?->verifiedAt?->toDateString(),
                 'content_storage_path' => $storagePath,
                 'content_hash' => $prepared->contentHash(),
                 'byte_size' => $prepared->originalByteSize(),

@@ -8,6 +8,7 @@ use App\Application\Mcp\McpWirePayload;
 
 final readonly class McpExternalShareCreatedPayload implements McpWirePayload
 {
+    /** @param list<string> $warnings */
     public function __construct(
         public string $shareUid,
         public string $pageUid,
@@ -15,6 +16,8 @@ final readonly class McpExternalShareCreatedPayload implements McpWirePayload
         public ?string $expiresAt,
         public string $createdAt,
         public string $url,
+        public ?string $pinnedVersionUid = null,
+        public array $warnings = [],
     ) {
     }
 
@@ -23,7 +26,7 @@ final readonly class McpExternalShareCreatedPayload implements McpWirePayload
      */
     public function toWire(): array
     {
-        return [
+        $payload = [
             'share_uid' => $this->shareUid,
             'page_uid' => $this->pageUid,
             'mode' => $this->mode,
@@ -32,5 +35,13 @@ final readonly class McpExternalShareCreatedPayload implements McpWirePayload
             'url' => $this->url,
             'secret_presented_once' => true,
         ];
+        if ($this->pinnedVersionUid !== null) {
+            $payload['pinned_version_uid'] = $this->pinnedVersionUid;
+        }
+        if ($this->warnings !== []) {
+            $payload['warnings'] = $this->warnings;
+        }
+
+        return $payload;
     }
 }

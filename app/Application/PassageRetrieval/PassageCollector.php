@@ -21,12 +21,7 @@ final class PassageCollector
     private int $steps = 0;
     private bool $limited = false;
     private bool $stopped = false;
-    private readonly int $deadline;
-
-    public function __construct()
-    {
-        $this->deadline = hrtime(true) + self::MAX_NANOSECONDS;
-    }
+    private ?int $deadline = null;
 
     public function markLimited(): void
     {
@@ -36,8 +31,12 @@ final class PassageCollector
     /** Charge lines, tokens and tree visits before processing them. */
     public function advance(int $cost = 1): bool
     {
+        $now = hrtime(true);
+        // Parser setup does the same work for every input. Start the budget
+        // when the extractor starts visiting source data.
+        $this->deadline ??= $now + self::MAX_NANOSECONDS;
         $this->steps += $cost;
-        if ($this->stopped || $this->steps > self::MAX_STEPS || hrtime(true) >= $this->deadline) {
+        if ($this->stopped || $this->steps > self::MAX_STEPS || $now >= $this->deadline) {
             $this->stopped = true;
             $this->limited = true;
 

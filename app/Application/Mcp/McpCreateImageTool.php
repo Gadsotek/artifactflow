@@ -21,6 +21,7 @@ final readonly class McpCreateImageTool
         private McpPagePayload $payload,
         private McpToolErrorMapper $errors,
         private McpStoredProvenancePayload $storedProvenance,
+        private McpRelatedPages $related,
     ) {
     }
 
@@ -30,7 +31,7 @@ final readonly class McpCreateImageTool
             $tagNames = $input->tags;
 
             if (
-                ($input->categoryName !== null || $tagNames !== [])
+                ($input->categoryName !== null || $tagNames !== [] || $input->relations !== [])
                 && !$token->hasScope(McpAccessTokenIssuer::SCOPE_ORGANIZE)
             ) {
                 return McpToolResult::error(McpToolError::insufficientScope(
@@ -38,7 +39,7 @@ final readonly class McpCreateImageTool
                 ));
             }
 
-            $page = $this->createPage->handle($actor, new CreatePageCommand(
+            $created = $this->createPage->create($actor, new CreatePageCommand(
                 workspaceUid: $input->workspaceUid,
                 type: PageType::Image,
                 title: $input->title,
@@ -52,13 +53,19 @@ final readonly class McpCreateImageTool
                 categoryName: $input->categoryName,
                 provenance: $input->provenance,
                 changeSummary: $input->changeSummary,
+                documentDate: $input->documentDate,
+                relations: $input->relations,
             ));
-            $version = $page->currentVersion()->sole();
+            $page = $created->page;
+            $version = $created->version;
 
             return McpToolResult::success(new McpPageCreatedPayload(
-                page: $this->payload->forPage($page),
+                page: $this->payload->forPage($page, includeCategory: $input->untrustedFormat === McpUntrustedFormat::Declared),
                 currentVersionUid: $page->current_version_uid,
                 storedProvenance: $this->storedProvenance->forVersion($version),
+                related: $this->related->forWrite($actor, $token, $page, $version, $input->untrustedFormat, $input->includeRelated),
+                relations: $created->relations,
+                format: $input->untrustedFormat,
             ));
         }, authorizationResource: McpNotFoundResource::Workspace);
     }

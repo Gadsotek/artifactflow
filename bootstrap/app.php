@@ -12,9 +12,11 @@ use App\Http\Middleware\RefreshScopedServicesForHttpRequest;
 use App\Http\Middleware\RejectArtifactHostRuntime;
 use App\Http\Middleware\RequireCompletedInstallation;
 use App\Http\Middleware\ThrottleMcpRequests;
+use App\Http\Support\McpRateLimitResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -98,6 +100,9 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['code', 'recovery_code']);
+        $exceptions->render(static fn (ThrottleRequestsException $exception, Request $request): ?Response => $request->is('mcp')
+            ? McpRateLimitResponse::fromException($request, $exception)
+            : null);
         $exceptions->respond(static function (Response $response, Throwable $exception, Request $request): Response {
             return app(AddSecurityHeaders::class)->apply($request, $response);
         });

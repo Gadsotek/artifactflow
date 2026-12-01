@@ -43,6 +43,7 @@ final class ReplaceDocxTool extends ArtifactFlowTool
             'docx_base64' => $schema->string()->description('Canonical standard Base64 DOCX bytes; URLs and data URLs are not accepted.')->required(),
             'change_summary' => $schema->string()->description('Required concise version summary, up to 255 characters.')->required(),
             'provenance' => $this->provenanceSchema->make($schema),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
         ];
     }
 

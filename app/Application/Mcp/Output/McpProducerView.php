@@ -8,6 +8,15 @@ use App\Application\Mcp\McpWirePayload;
 
 final readonly class McpProducerView implements McpWirePayload
 {
+    /** @return list<string> */
+    public static function declaredFields(string $prefix): array
+    {
+        return array_map(static fn (string $suffix): string => $prefix . '.' . $suffix, [
+            'name', 'version', 'provider', 'reported_provider', 'model_id', 'model_label', 'model_version',
+            'extensions[].key', 'extensions[].value', 'references[].ref', 'references[].url',
+        ]);
+    }
+
     /**
      * @param list<McpProducerExtensionView> $extensions
      * @param list<McpExternalReferenceView> $references

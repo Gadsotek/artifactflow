@@ -10,7 +10,6 @@ use App\Application\Mcp\McpCreateXlsxTool as Handler;
 use App\Application\Mcp\McpProvenanceArguments;
 use App\Application\Mcp\McpToolArguments;
 use App\Application\Mcp\McpToolResult;
-use App\Domain\PageCatalog\PageStatus;
 use App\Models\McpAccessToken;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -48,14 +47,18 @@ final class CreateXlsxTool extends ArtifactFlowTool
                 ->description('Required concise summary of what this workbook version contains, up to 255 characters.')
                 ->required(),
             'description' => $schema->string(),
-            'status' => $schema->string()->enum(PageStatus::class)->default(PageStatus::Draft->value),
+            'document_date' => $this->documentDateSchema($schema),
+            'status' => $this->initialStatusSchema($schema),
             'category_uid' => $schema->string()->description('Existing category in the target workspace.'),
-            'category_name' => $schema->string()->description('Create a target-workspace category atomically; also requires mcp:organize.'),
+            'category_name' => $schema->string()->description('Resolve or create a target-workspace category atomically. Requires mcp:organize.'),
             'parent_page_uid' => $schema->string()->description('Existing visible parent page in the target workspace.'),
             'tags' => $schema->array()
                 ->description('Tag names may create global taxonomy and therefore also require mcp:organize.')
                 ->items($schema->string()),
             'provenance' => $this->provenanceSchema->make($schema),
+            'include_related' => $schema->boolean()->default(true)->description('Return related accessible pages when the token has search and read scopes.'),
+            'relations' => $this->relationsSchema($schema),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
         ];
     }
 

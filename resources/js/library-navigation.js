@@ -1,16 +1,3 @@
-for (const navigation of document.querySelectorAll('[data-workspace-navigation]')) {
-  const input = navigation.querySelector('[data-workspace-search]');
-  input?.addEventListener('input', () => {
-    const query = input.value.trim().toLocaleLowerCase();
-    let visible = 0;
-    for (const option of navigation.querySelectorAll('[data-workspace-option]')) {
-      option.hidden = !option.dataset.workspaceLabel.toLocaleLowerCase().includes(query);
-      if (!option.hidden) visible += 1;
-    }
-    navigation.querySelector('[data-workspace-empty]').hidden = visible > 0;
-  });
-}
-
 const actor = document.querySelector('[data-navigation-user]')?.dataset.navigationUser;
 for (const menu of document.querySelectorAll('.af-more-tools')) {
   document.addEventListener('click', (event) => {

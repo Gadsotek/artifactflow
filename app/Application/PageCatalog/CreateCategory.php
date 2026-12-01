@@ -45,11 +45,11 @@ final readonly class CreateCategory
             throw new DomainRuleViolation('Category name must contain letters or numbers.');
         }
 
-        return DB::transaction(function () use ($actor, $actorUid, $name, $slug, $workspace): Category {
+        return DB::transaction(function () use ($actor, $actorUid, $name, $slug, $workspace, $command): Category {
             // Lock the workspace row so concurrent creates of the same category serialize
             // here rather than racing the (workspace_uid, slug) unique index and turning
             // the loser into a 23505 -> 500. Under the lock the existence check is atomic,
-            // so a duplicate request fails cleanly with the "already exists" rule instead.
+            // so a duplicate request can safely reuse or reject the existing row.
             $this->lockWorkspace($workspace->uid);
 
             // A membership change takes this same workspace lock before it commits. Discard
@@ -61,12 +61,15 @@ final readonly class CreateCategory
                 throw new AuthorizationException('You cannot create categories in this workspace.');
             }
 
-            $exists = Category::query()
+            $existing = Category::query()
                 ->where('workspace_uid', $workspace->uid)
                 ->where('slug', $slug)
-                ->exists();
+                ->first();
 
-            if ($exists) {
+            if ($existing instanceof Category) {
+                if ($command->reuseExisting) {
+                    return $existing;
+                }
                 throw new DomainRuleViolation('Category already exists in this workspace.');
             }
 

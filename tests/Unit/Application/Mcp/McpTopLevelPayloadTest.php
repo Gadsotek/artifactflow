@@ -74,9 +74,11 @@ final class McpTopLevelPayloadTest extends TestCase
         );
 
         $this->assertSame([
+            'total_count' => 2,
+            'next_cursor' => null,
             'categories' => [$category->toWire()],
             'tags' => [$tag->toWire()],
-        ], (new McpTaxonomyPayload([$category], [$tag]))->toWire());
+        ], (new McpTaxonomyPayload([$category], [$tag], 2, null, \App\Application\Mcp\McpUntrustedFormat::Wrapped))->toWire());
         $this->assertSame([
             'uid' => '01CATEGORY',
             'workspace_uid' => '01WORKSPACE',
@@ -164,7 +166,12 @@ final class McpTopLevelPayloadTest extends TestCase
         );
         $workspace = new McpWorkspaceView('01WORKSPACE', new McpUntrustedText('Operations'));
 
-        $this->assertSame(['results' => [$result->toWire()]], (new McpSearchPayload([$result]))->toWire());
+        $this->assertSame([
+            'prompt_read_first' => McpUntrustedText::PROMPT_READ_FIRST,
+            'total_count' => 1,
+            'next_cursor' => null,
+            'results' => [$result->toWire()],
+        ], (new McpSearchPayload([$result], 1, 0))->toWire());
         $this->assertSame(
             ['workspaces' => [$workspace->toWire()]],
             (new McpWorkspaceListPayload([$workspace]))->toWire(),
@@ -191,6 +198,36 @@ final class McpTopLevelPayloadTest extends TestCase
         $this->assertSame([
             'error' => McpToolError::notFound(McpNotFoundResource::Workspace)->toWire(),
         ], $errorResult->payload->toWire());
+    }
+
+    public function test_large_search_match_retains_its_uid_and_continuation_within_the_budget(): void
+    {
+        $result = new McpSearchResultView(
+            uid: '01PAGE',
+            title: new McpUntrustedText('Document'),
+            type: 'markdown',
+            status: 'approved',
+            currentVersionUid: '01VERSION',
+            metadataRevision: 0,
+            tags: array_fill(0, 90, new McpUntrustedText('reconciliation')),
+            hierarchy: new McpHierarchyView(null, [], 0, 0),
+            updatedAt: null,
+            snippet: new McpUntrustedText('Snippet'),
+        );
+        $payload = (new McpSearchPayload([$result], totalCount: 5, offset: 2))->toWire();
+
+        $this->assertSame('3', $payload['next_cursor']);
+        $this->assertSame(5, $payload['total_count']);
+        $results = $payload['results'];
+        $this->assertIsArray($results);
+        $hit = $results[0] ?? null;
+        $this->assertIsArray($hit);
+        $this->assertSame('01PAGE', $hit['uid']);
+        $this->assertTrue($hit['details_omitted']);
+        $this->assertArrayHasKey('snippet', $hit);
+        $this->assertArrayNotHasKey('tags', $hit);
+        $this->assertArrayNotHasKey('hierarchy', $hit);
+        $this->assertLessThanOrEqual(5_000, strlen(json_encode($payload, JSON_THROW_ON_ERROR)));
     }
 
     private function page(): McpPageView

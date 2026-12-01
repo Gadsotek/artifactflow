@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Mcp\Output;
 
 use App\Application\Mcp\McpWirePayload;
+use App\Application\Provenance\VersionGrounding;
 
 final readonly class McpProvenanceView implements McpWirePayload
 {
@@ -21,6 +22,7 @@ final readonly class McpProvenanceView implements McpWirePayload
         public array $pageOriginProducerUids,
         public array $directVersionProducerUids,
         public ?McpVersionOriginPayload $effectiveContentOrigin,
+        private ?VersionGrounding $grounding = null,
     ) {
     }
 
@@ -47,6 +49,9 @@ final readonly class McpProvenanceView implements McpWirePayload
 
         if ($this->effectiveContentOrigin !== null) {
             $payload['effective_content_origin'] = $this->effectiveContentOrigin->toWire();
+        }
+        if ($this->grounding !== null) {
+            $payload += (new McpGroundingView($this->grounding))->toWire();
         }
 
         return $payload;

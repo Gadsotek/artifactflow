@@ -178,9 +178,11 @@ final class McpWirePayloadTest extends TestCase
             'workspaces' => [$workspace->toWire()],
         ], (new McpWorkspaceListPayload([$workspace]))->toWire());
         $this->assertSame([
+            'total_count' => 2,
+            'next_cursor' => null,
             'categories' => [$category->toWire()],
             'tags' => [$tag->toWire()],
-        ], (new McpTaxonomyPayload([$category], [$tag]))->toWire());
+        ], (new McpTaxonomyPayload([$category], [$tag], 2, null, \App\Application\Mcp\McpUntrustedFormat::Wrapped))->toWire());
         $this->assertArrayNotHasKey('workspace_name', $category->toWire());
         $this->assertSame([
             'ocr_indexed' => false,

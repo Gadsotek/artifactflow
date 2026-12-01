@@ -49,6 +49,7 @@ final class ReplaceXlsxTool extends ArtifactFlowTool
                 ->description('Required concise summary of what changed in this workbook version, up to 255 characters.')
                 ->required(),
             'provenance' => $this->provenanceSchema->make($schema),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
         ];
     }
 

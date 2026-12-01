@@ -33,8 +33,16 @@ if (document.querySelector('[data-workspace-tabs]')) {
   void import('./workspace-tabs');
 }
 
+if (document.querySelector('[data-workspace-navigation]')) {
+  void import('./workspace-navigation');
+}
+
 if (document.querySelector('[data-page-workspace-move-form]')) {
   void import('./page-workspace-move');
+}
+
+if (document.querySelector('[data-relation-form]')) {
+  void import('./page-relation-picker');
 }
 
 if (document.querySelector('[data-html-draft-preview]')) {

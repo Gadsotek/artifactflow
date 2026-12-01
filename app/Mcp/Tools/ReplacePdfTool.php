@@ -49,6 +49,7 @@ final class ReplacePdfTool extends ArtifactFlowTool
                 ->description('Required concise summary of what changed in this PDF version, up to 255 characters.')
                 ->required(),
             'provenance' => $this->provenanceSchema->make($schema),
+            'untrusted_format' => $this->untrustedFormatSchema($schema),
         ];
     }
 

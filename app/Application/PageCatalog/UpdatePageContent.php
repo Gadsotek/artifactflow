@@ -25,6 +25,7 @@ final readonly class UpdatePageContent
         private ArtifactContentDeleter $artifactContentDeleter,
         private PageVersionChangeSummaryRules $changeSummaryRules,
         private PageVersionStorage $versionStorage,
+        private PageRelations $relations,
     ) {
     }
 
@@ -32,6 +33,11 @@ final readonly class UpdatePageContent
      * @throws AuthorizationException
      */
     public function handle(User $actor, UpdatePageContentCommand $command): PageVersion
+    {
+        return $this->handleWithOutcome($actor, $command)->version;
+    }
+
+    public function handleWithOutcome(User $actor, UpdatePageContentCommand $command): PageContentUpdateOutcome
     {
         $page = PageFinder::requireByUid($command->pageUid);
 
@@ -63,7 +69,7 @@ final readonly class UpdatePageContent
                 changeSummary: $changeSummary,
             );
 
-            $version = DB::transaction(function () use (
+            $outcome = DB::transaction(function () use (
                 $actor,
                 $actorUid,
                 $command,
@@ -72,24 +78,34 @@ final readonly class UpdatePageContent
                 &$prunedStoragePaths,
                 &$transactionCallbackCompleted,
                 $preparedAppend,
-            ): PageVersion {
+            ): PageContentUpdateOutcome {
+                $relatedPages = $this->relations->prepare($actor, $command->relations, $command->pageUid);
                 // Re-authorize under the page row lock with fresh authority. canEdit()
                 // above ran before the lock and against PageAccess's request-scoped
                 // cache, so a revocation that committed while this request waited for
                 // the lock would otherwise let a now-unauthorized write through. Locking
                 // first and re-reading closes that window.
                 $lockedPage = $this->lockAndReauthorizeForEdit($actor, $command->pageUid);
+                $previousStatus = $lockedPage->status;
+                $previousHash = $lockedPage->currentVersion?->content_hash;
 
                 $candidateVersion = $preparedAppend->append(
                     page: $lockedPage,
                     baseVersionUid: $command->baseVersionUid,
                 );
                 $candidateStoragePaths = $this->versionStorage->paths($candidateVersion);
+                $this->relations->persist($actor, $lockedPage, $command->relations, $relatedPages);
 
                 $prunedStoragePaths = $this->versionPruner->pruneToCap($lockedPage, $actorUid);
+                $status = $lockedPage->refresh()->status;
                 $transactionCallbackCompleted = true;
 
-                return $candidateVersion;
+                return new PageContentUpdateOutcome(
+                    version: $candidateVersion,
+                    status: $status,
+                    statusChanged: $previousStatus !== $status,
+                    contentUnchanged: $previousHash === $candidateVersion->content_hash,
+                );
             });
         } catch (Throwable $exception) {
             if (!$transactionCallbackCompleted && $candidateStoragePaths !== []) {
@@ -107,7 +123,7 @@ final readonly class UpdatePageContent
 
         $this->deletePrunedArtifacts($page->uid, $prunedStoragePaths);
 
-        return $version;
+        return $outcome;
     }
 
     /**

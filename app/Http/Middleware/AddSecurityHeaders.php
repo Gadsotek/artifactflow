@@ -158,7 +158,6 @@ final class AddSecurityHeaders
             "base-uri 'none'",
             "form-action 'none'",
             'frame-src ' . implode(' ', $this->frameSources(false)),
-            "webrtc 'block'",
             "frame-ancestors 'none'",
         ]);
     }

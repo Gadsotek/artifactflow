@@ -25,6 +25,7 @@ final readonly class McpCreatePdfTool
         private McpPdfVersionPayload $pdfPayload,
         private McpToolErrorMapper $errors,
         private McpStoredProvenancePayload $storedProvenance,
+        private McpRelatedPages $related,
     ) {
     }
 
@@ -39,7 +40,7 @@ final readonly class McpCreatePdfTool
             $tagNames = $input->tags;
 
             if (
-                ($input->categoryName !== null || $tagNames !== [])
+                ($input->categoryName !== null || $tagNames !== [] || $input->relations !== [])
                 && !$token->hasScope(McpAccessTokenIssuer::SCOPE_ORGANIZE)
             ) {
                 return McpToolResult::error(McpToolError::insufficientScope(
@@ -47,7 +48,7 @@ final readonly class McpCreatePdfTool
                 ));
             }
 
-            $page = $this->createPage->handle($actor, new CreatePageCommand(
+            $created = $this->createPage->create($actor, new CreatePageCommand(
                 workspaceUid: $workspaceUid,
                 type: PageType::Pdf,
                 title: $input->title,
@@ -62,8 +63,11 @@ final readonly class McpCreatePdfTool
                 categoryName: $input->categoryName,
                 provenance: $input->provenance,
                 changeSummary: $input->changeSummary,
+                documentDate: $input->documentDate,
+                relations: $input->relations,
             ));
-            $version = $page->currentVersion()->sole();
+            $page = $created->page;
+            $version = $created->version;
             $pdf = $this->pdfPayload->forVersion($version);
 
             if ($pdf === null) {
@@ -71,9 +75,12 @@ final readonly class McpCreatePdfTool
             }
 
             return McpToolResult::success(new McpPageCreatedPayload(
-                page: $this->payload->forPage($page),
+                page: $this->payload->forPage($page, includeCategory: $input->untrustedFormat === McpUntrustedFormat::Declared),
                 currentVersionUid: $page->current_version_uid,
                 storedProvenance: $this->storedProvenance->forVersion($version),
+                related: $this->related->forWrite($actor, $token, $page, $version, $input->untrustedFormat, $input->includeRelated),
+                relations: $created->relations,
+                format: $input->untrustedFormat,
                 pdf: $pdf,
             ));
         }, authorizationResource: McpNotFoundResource::Workspace);

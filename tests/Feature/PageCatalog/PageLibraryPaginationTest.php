@@ -9,6 +9,7 @@ use App\Application\PageCatalog\PageSearch;
 use App\Application\PageCatalog\PageSearchFilters;
 use App\Application\PageCatalog\PageSearchSort;
 use App\Application\PageCatalog\PageSearchVectorUpdater;
+use App\Application\PageCatalog\VisibleWorkspacePageCounts;
 use App\Domain\Identity\WorkspaceRole;
 use App\Domain\PageCatalog\PageAccessMode;
 use App\Domain\PageCatalog\PageStatus;
@@ -39,13 +40,18 @@ final class PageLibraryPaginationTest extends TestCase
         }
         $url = "/pages?workspace_uid={$workspace->uid}&sort=title&type=html_artifact";
         $this->actingAs($user)->get($url)->assertOk()->assertSee('Reference 000')->assertSee('Reference 024')
-            ->assertDontSee('Reference 025')->assertSee('Next pages')->assertDontSee('Previous pages');
+            ->assertDontSee('Reference 025')->assertSee('Next pages')->assertDontSee('Previous pages')
+            ->assertSee('Showing 1–25 of 106 artifacts')
+            ->assertSee('aria-label="Page 5"', false)
+            ->assertSee('type=html_artifact&amp;page=5', false);
         $this->get($url . '&page=5')->assertOk()->assertSee('Reference 100')->assertSee('Reference 105')
-            ->assertDontSee('Reference 099')->assertSee('Previous pages')->assertDontSee('Next pages');
+            ->assertDontSee('Reference 099')->assertSee('Previous pages')->assertDontSee('Next pages')
+            ->assertSee('Showing 101–106 of 106 artifacts')
+            ->assertSee('aria-current="page" aria-label="Page 5"', false);
         $this->get($url . '&page[]=1')->assertSessionHasErrors('page');
     }
 
-    public function test_page_far_beyond_the_catalog_does_not_hydrate_every_candidate(): void
+    public function test_page_far_beyond_the_catalog_counts_matches_without_loading_result_details(): void
     {
         $user = User::factory()->create();
         $workspace = app(CreateSharedWorkspace::class)->handle($user, 'Bounded pagination');
@@ -56,9 +62,7 @@ final class PageLibraryPaginationTest extends TestCase
 
         $pageReads = [];
         DB::listen(static function (QueryExecuted $query) use (&$pageReads): void {
-            if (str_contains($query->sql, 'from "pages"')) {
-                $pageReads[] = $query->sql;
-            }
+            $pageReads[] = $query->sql;
         });
 
         $window = app(PageSearch::class)->window($user, new PageSearchFilters(
@@ -73,10 +77,11 @@ final class PageLibraryPaginationTest extends TestCase
         ), 10_000);
 
         $this->assertSame([], $window->results);
-        $this->assertFalse($window->hasNext);
-        $this->assertCount(1, $pageReads);
-        $this->assertStringContainsString('offset 249975', strtolower($pageReads[0]));
-        $this->assertStringNotContainsString('pages.*', strtolower($pageReads[0]));
+        $this->assertSame(106, $window->totalCount);
+        $queries = implode("\n", $pageReads);
+        $this->assertStringNotContainsString('pages.*', $queries);
+        $this->assertStringNotContainsString('from "page_versions"', $queries);
+        $this->assertStringNotContainsString('from "categories"', $queries);
     }
 
     public function test_text_filtered_later_window_remains_reachable_and_far_window_is_empty(): void
@@ -99,6 +104,95 @@ final class PageLibraryPaginationTest extends TestCase
             ->assertOk()->assertDontSee('Atlas reference 000');
     }
 
+    public function test_counting_all_authorized_matches_does_not_rank_every_candidate_batch(): void
+    {
+        $user = User::factory()->create();
+        $workspace = app(CreateSharedWorkspace::class)->handle($user, 'Ranked pagination');
+        Page::factory()->count(214)->create([
+            'title' => 'Atlas ranking',
+            'workspace_uid' => $workspace->uid,
+            'owner_user_uid' => $user->uid,
+        ]);
+        app(PageSearchVectorUpdater::class)->refreshAll();
+
+        $rankedQueries = [];
+        DB::listen(static function (QueryExecuted $query) use (&$rankedQueries): void {
+            if (str_contains($query->sql, 'AS search_rank')) {
+                $rankedQueries[] = $query->sql;
+            }
+        });
+
+        $result = app(PageSearch::class)->countedWindow($user, new PageSearchFilters(
+            query: 'Atlas',
+            workspaceUid: $workspace->uid,
+            type: null,
+            statuses: PageSearchFilters::activeStatuses(),
+            categoryUids: [],
+            tagUids: [],
+            ownerUserUid: null,
+            sort: PageSearchSort::Relevance,
+        ), includeSnippets: false, offset: 0, limit: 1);
+
+        $this->assertSame(214, $result->totalCount);
+        $this->assertCount(1, $result->results);
+        $this->assertCount(1, $rankedQueries);
+        $rankedQueries = [];
+        $later = app(PageSearch::class)->countedWindow($user, new PageSearchFilters(
+            query: 'Atlas',
+            workspaceUid: $workspace->uid,
+            type: null,
+            statuses: PageSearchFilters::activeStatuses(),
+            categoryUids: [],
+            tagUids: [],
+            ownerUserUid: null,
+            sort: PageSearchSort::Relevance,
+        ), includeSnippets: false, offset: 200, limit: 1);
+        $this->assertSame(214, $later->totalCount);
+        $this->assertCount(1, $later->results);
+        $this->assertCount(1, $rankedQueries);
+        $this->assertStringContainsString('offset 200', strtolower(implode("\n", $rankedQueries)));
+    }
+
+    public function test_menu_and_search_aggregate_counts_without_loading_candidate_pages(): void
+    {
+        $reader = User::factory()->create();
+        $owner = User::factory()->create();
+        $workspace = app(CreateSharedWorkspace::class)->handle($owner, 'Count aggregation workspace');
+        WorkspaceMembership::query()->forceCreate([
+            'user_uid' => $reader->uid, 'workspace_uid' => $workspace->uid, 'role' => WorkspaceRole::Reader,
+        ]);
+        $shared = ['workspace_uid' => $workspace->uid, 'owner_user_uid' => $owner->uid];
+        Page::factory()->count(215)->create([...$shared, 'status' => PageStatus::Approved]);
+        Page::factory()->create([...$shared, 'access_mode' => PageAccessMode::Restricted]);
+        Page::factory()->create([...$shared, 'status' => PageStatus::Archived]);
+
+        $reads = [];
+        DB::listen(static function (QueryExecuted $query) use (&$reads): void {
+            if (str_contains($query->sql, 'from "pages"')) {
+                $reads[] = $query->sql;
+            }
+        });
+        $counts = app(VisibleWorkspacePageCounts::class)->forWorkspaces($reader, [$workspace->uid]);
+        $window = app(PageSearch::class)->window($reader, new PageSearchFilters(
+            query: null,
+            workspaceUid: $workspace->uid,
+            type: null,
+            statuses: PageSearchFilters::activeStatuses(),
+            categoryUids: [],
+            tagUids: [],
+            ownerUserUid: null,
+            sort: PageSearchSort::Title,
+        ), 10_000);
+
+        $this->assertSame([$workspace->uid => 215], $counts);
+        $this->assertSame(215, $window->totalCount);
+        $this->assertSame([], $window->results);
+        $this->assertCount(2, $reads);
+        foreach ($reads as $sql) {
+            $this->assertStringContainsString('count(*)', strtolower($sql));
+        }
+    }
+
     public function test_unviewable_pages_do_not_create_a_next_page_or_disclose_titles(): void
     {
         $reader = User::factory()->create();
@@ -113,9 +207,11 @@ final class PageLibraryPaginationTest extends TestCase
             'workspace_uid' => $otherWorkspace->uid,
         ]);
         $this->actingAs($reader)->get('/pages?workspace_uid=all')->assertOk()
-            ->assertDontSee('Hidden pagination marker')->assertDontSee('Next pages');
+            ->assertDontSee('Hidden pagination marker')->assertDontSee('Next pages')
+            ->assertSee('Showing 1–25 of 25 artifacts');
         $this->get('/pages?workspace_uid=all&page=2')->assertOk()
-            ->assertDontSee('Hidden pagination marker')->assertDontSee('Next pages');
+            ->assertDontSee('Hidden pagination marker')->assertDontSee('Next pages')
+            ->assertSee('Showing 0 of 25 artifacts');
     }
 
     public function test_paginated_children_keep_authorized_parent_context_from_other_windows(): void
