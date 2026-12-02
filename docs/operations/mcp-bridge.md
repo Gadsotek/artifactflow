@@ -3,7 +3,7 @@
 [MCP setup](mcp.md)
 
 Claude's supported Desktop JSON path cannot supply ArtifactFlow's static
-bearer token directly. The connector therefore uses `mcp-remote@0.17.1` for
+bearer token directly. The connector therefore uses `mcp-remote@0.17.2` for
 all supported local clients, including Codex releases that need the stdio bridge.
 
 The [Claude Desktop extension](mcp-desktop.md) packages the same reviewed lock
@@ -103,6 +103,26 @@ when releasing the extension, including its sensitive token setting and the
 built-in runtime. Update the extension version when its distributed contents
 change, including a reviewed bridge upgrade. The bundle does not install
 updates itself. Preserve the original bridge smoke and all existing gates.
+
+## Reviewed version: 0.17.2
+
+The 0.17.2 review covers upstream commit
+`edf15ef30b86492b598a437ed9967abb3ca58e80`. If a request's HTTP event stream
+ends before the server answers, the bridge now returns an error to the client.
+Pending requests are tracked by identity so an older stream cannot fail a
+later request that reuses its ID. Cancellation clears the pending request,
+and the same stream handling applies after session reinitialization.
+[Upstream diff](https://github.com/punkpeye/mcp-remote/compare/v0.17.1...v0.17.2)
+
+The published JavaScript changes match the upstream diff after accounting for
+the version string and generated chunk name. The lock changes only the root
+bridge requirement and the package's version, tarball URL, and integrity. The
+Desktop extension advances to 1.0.13 for the updated bundle.
+
+The published tarball's independently checked SHA-512 is
+`sha512-lpzdeJYWyKIMTnoe5UgV5CDzIMH+JK9UKMO0ied6bh8Lb/bVrQ7QM9uKhSsgnQvmnkrh3k7gGhEhCjziHlMV4Q==`.
+The current lock SHA-256 is
+`39cf771adeb2a0578529b1581f6e94d81e086dad11d9e555f15e70bd13df1431`.
 
 ## Reviewed version: 0.17.1
 
