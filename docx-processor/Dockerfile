@@ -45,19 +45,20 @@ COPY --from=frankenphp-security-builder /opt/artifactflow-frankenphp-notices /us
 
 RUN apk add --no-cache \
         "brotli-libs>=1.2.1-r0" \
+        "busybox>=1.37.0-r32" \
         ca-certificates=20261020-r0 \
         "c-ares>=1.34.8-r0" \
         "curl>=8.23.0-r0" \
         font-dejavu=2.37-r6 \
         font-liberation=2.1.5-r2 \
-        "libcrypto3>=3.5.8-r0" \
+        "libcrypto3>=3.5.10-r0" \
         "libcurl>=8.23.0-r0" \
         libreoffice-writer=25.8.7.3-r0 \
-        "libssl3>=3.5.8-r0" \
-        "libxml2>=2.13.9-r3" \
+        "libssl3>=3.5.10-r0" \
+        "libxml2>=2.13.9-r5" \
         "musl>=1.2.6-r3" \
         "musl-utils>=1.2.6-r3" \
-        "openssl>=3.5.8-r0" \
+        "openssl>=3.5.10-r0" \
         tzdata=2026f-r0 \
         util-linux=2.42.3-r1 \
     && addgroup -S -g 10004 docx-processor \
