@@ -285,12 +285,13 @@ final class CiCoverageGateConfigurationTest extends TestCase
         $this->assertNotFalse($productionStagePosition);
         $productionStage = substr($dockerfile, $productionStagePosition);
         $this->assertStringContainsString('"brotli-libs>=1.2.1-r0"', $productionStage);
+        $this->assertStringContainsString('"busybox>=1.37.0-r32"', $productionStage);
         $this->assertStringContainsString('"curl>=8.23.0-r0"', $productionStage);
         $this->assertStringContainsString('"libcurl>=8.23.0-r0"', $productionStage);
-        $this->assertStringContainsString('"libxml2>=2.13.9-r3"', $productionStage);
-        $this->assertStringContainsString('"libcrypto3>=3.5.8-r0"', $productionStage);
-        $this->assertStringContainsString('"libssl3>=3.5.8-r0"', $productionStage);
-        $this->assertStringContainsString('"openssl>=3.5.8-r0"', $productionStage);
+        $this->assertStringContainsString('"libxml2>=2.13.9-r5"', $productionStage);
+        $this->assertStringContainsString('"libcrypto3>=3.5.10-r0"', $productionStage);
+        $this->assertStringContainsString('"libssl3>=3.5.10-r0"', $productionStage);
+        $this->assertStringContainsString('"openssl>=3.5.10-r0"', $productionStage);
         $this->assertStringContainsString('/var/www/html/docker/healthcheck-app.sh', $dockerfile);
         $this->assertStringContainsString('worker|scheduler', $healthcheck);
         $workerHealthcheckPosition = strpos($healthcheck, 'worker|scheduler');

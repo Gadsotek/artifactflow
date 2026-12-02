@@ -6,7 +6,12 @@ ENV HOME=/tmp/home \
     NODE_ENV=production \
     NPM_CONFIG_CACHE=/tmp/npm-cache
 
+# Record security floors so cached upgrades carry the required Alpine fixes.
 RUN apk upgrade --no-cache \
+    && apk add --no-cache \
+        "busybox>=1.37.0-r32" \
+        "libcrypto3>=3.5.10-r0" \
+        "libssl3>=3.5.10-r0" \
     && addgroup -S -g 10003 xlsx-spike \
     && adduser -S -D -H -u 10003 -G xlsx-spike -s /sbin/nologin xlsx-spike \
     && mkdir -p /srv/xlsx-processor-spike \

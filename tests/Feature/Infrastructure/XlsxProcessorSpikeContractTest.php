@@ -26,9 +26,13 @@ final class XlsxProcessorSpikeContractTest extends TestCase
 
         $this->assertStringContainsString(' AS xlsx-processor-base', $dockerfile);
         $stage = $this->afterNeedle($dockerfile, ' AS xlsx-processor-base');
+        [$baseStage] = explode("\nFROM ", $stage, 2);
 
         $this->assertStringContainsString('node:26-alpine@sha256:', $dockerfile);
-        $this->assertStringContainsString('apk upgrade --no-cache', $stage);
+        $this->assertStringContainsString('apk upgrade --no-cache', $baseStage);
+        $this->assertStringContainsString('"busybox>=1.37.0-r32"', $baseStage);
+        $this->assertStringContainsString('"libcrypto3>=3.5.10-r0"', $baseStage);
+        $this->assertStringContainsString('"libssl3>=3.5.10-r0"', $baseStage);
         $this->assertStringContainsString('npm ci --ignore-scripts', $stage);
         $this->assertStringContainsString('COPY package.json package-lock.json', $stage);
         $this->assertStringContainsString('COPY --chown=xlsx-spike:xlsx-spike src ./src', $stage);

@@ -34,12 +34,13 @@ final class PdfProcessorSpikeContractTest extends TestCase
         $this->assertStringContainsString('openjdk21-jdk=' . self::OPENJDK_VERSION, $dockerfile);
         $this->assertStringContainsString('openjdk21-jre-headless=' . self::OPENJDK_VERSION, $spikeStage);
         $this->assertStringContainsString('"brotli-libs>=1.2.1-r0"', $spikeStage);
+        $this->assertStringContainsString('"busybox>=1.37.0-r32"', $runtimeStage);
         $this->assertStringContainsString('"curl>=8.23.0-r0"', $runtimeStage);
         $this->assertStringContainsString('"libcurl>=8.23.0-r0"', $runtimeStage);
-        $this->assertStringContainsString('"libxml2>=2.13.9-r3"', $runtimeStage);
-        $this->assertStringContainsString('"libcrypto3>=3.5.8-r0"', $spikeStage);
-        $this->assertStringContainsString('"libssl3>=3.5.8-r0"', $spikeStage);
-        $this->assertStringContainsString('"openssl>=3.5.8-r0"', $spikeStage);
+        $this->assertStringContainsString('"libxml2>=2.13.9-r5"', $runtimeStage);
+        $this->assertStringContainsString('"libcrypto3>=3.5.10-r0"', $runtimeStage);
+        $this->assertStringContainsString('"libssl3>=3.5.10-r0"', $runtimeStage);
+        $this->assertStringContainsString('"openssl>=3.5.10-r0"', $runtimeStage);
         $this->assertStringContainsString('COPY --from=pdf-processor-spike-builder', $spikeStage);
         $this->assertStringContainsString('COPY README.md', $spikeStage);
         $this->assertStringContainsString('USER pdf-spike', $spikeStage);
