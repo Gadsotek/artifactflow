@@ -20,6 +20,13 @@ for (const trigger of document.querySelectorAll('[data-open-editor-dialog]')) {
       return;
     }
 
+    const disclosure = trigger.closest('.af-more-tools');
+    if (disclosure instanceof HTMLDetailsElement) {
+      disclosure.open = false;
+      // The dialog restores focus to the visible disclosure after closing.
+      disclosure.querySelector('summary').focus();
+    }
+
     dialog.showModal();
     dialog
       .querySelector('[data-source-editor-mount]')

@@ -1,0 +1,292 @@
+.af-detail-header,
+.af-detail-tools {
+  background: var(--af-surface-solid);
+  color: var(--af-text);
+}
+
+.af-detail-inner {
+  width: 100%;
+  max-width: 100rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 2.5rem);
+}
+
+.af-detail-location,
+.af-detail-heading,
+.af-detail-title,
+.af-detail-meta,
+.af-detail-actions,
+.af-detail-sharing,
+.af-detail-tool-row {
+  display: flex;
+  align-items: center;
+}
+
+.af-detail-location,
+.af-detail-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+.af-detail-location {
+  padding-block: 1.25rem 0.5rem;
+  font-size: 0.78rem;
+  color: var(--af-text-soft);
+}
+
+.af-detail-location .af-breadcrumbs {
+  align-items: baseline;
+  margin: 0;
+  gap: 0.5rem;
+}
+
+.af-detail-location [aria-hidden] {
+  color: var(--af-text-faint);
+}
+
+.af-detail-return:hover {
+  color: var(--af-accent-ink);
+  text-decoration: underline;
+}
+
+.af-detail-heading {
+  padding-bottom: 1.2rem;
+  gap: 1rem 2rem;
+}
+
+.af-detail-identity {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.af-detail-title {
+  gap: 0.4rem;
+}
+
+.af-detail-title h1 {
+  font-size: clamp(1.65rem, 2.4vw, 2.25rem);
+  font-weight: 720;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+
+.af-detail-meta {
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--af-text-soft);
+}
+
+.af-detail-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 2rem;
+  background: var(--af-surface-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.af-detail-status::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.af-detail-status[data-status="approved"]::before { background: var(--af-success); }
+.af-detail-status[data-status="deprecated"]::before { background: var(--af-danger); }
+
+:is(.af-detail-header, .af-detail-tools) svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.af-detail-header button,
+.af-detail-tools :is(button, a, summary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  gap: 0.5rem;
+  padding-inline: 0.8rem;
+  border-radius: 0.55rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.af-detail-header .af-detail-favorite {
+  width: 2.75rem;
+  padding: 0;
+  color: var(--af-text-soft);
+}
+
+.af-detail-favorite[aria-pressed="true"] svg {
+  fill: var(--af-accent);
+  stroke: var(--af-accent-ink);
+}
+
+.af-detail-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.af-detail-edit {
+  background: var(--af-accent-strong);
+  color: var(--af-surface-solid);
+}
+
+.af-detail-edit:hover {
+  background: var(--af-accent-ink);
+}
+
+.af-detail-sharing {
+  position: relative;
+}
+
+.af-detail-sharing button {
+  border: 1px solid var(--af-border-strong);
+  border-radius: 0.55rem 0 0 0.55rem;
+}
+
+.af-detail-sharing [data-copy-page-link] {
+  width: 2.75rem;
+  border-inline-start: 0;
+  border-radius: 0 0.55rem 0.55rem 0;
+}
+
+.af-detail-copy-status:not(:empty) {
+  position: absolute;
+  z-index: 18;
+  inset: auto 0 calc(100% + 0.4rem) auto;
+  width: max-content;
+  max-width: min(16rem, 100%);
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  background: var(--af-text);
+  color: var(--af-surface-solid);
+  font-size: 0.75rem;
+  box-shadow: var(--af-shadow-sm);
+}
+
+.af-detail-tools {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  border-block: 1px solid var(--af-border);
+}
+
+.af-detail-tool-row {
+  gap: 0.2rem;
+  padding-block: 0.2rem;
+}
+
+.af-detail-tools :is(button, a, summary) {
+  color: var(--af-text-soft);
+}
+
+.af-detail-tools :is(button, a, summary):hover,
+.af-more-tools[open] > summary,
+.af-detail-favorite:hover,
+.af-detail-sharing button:hover {
+  background: var(--af-surface-muted);
+  color: var(--af-text);
+}
+
+:is(.af-detail-tools, .af-detail-header) :focus-visible {
+  outline: 2px solid var(--af-accent-strong);
+  outline-offset: 1px;
+}
+
+.af-more-tools {
+  position: relative;
+  margin-inline-start: auto;
+}
+
+.af-more-tools summary {
+  list-style: none;
+}
+
+.af-more-tools summary::-webkit-details-marker { display: none; }
+
+.af-detail-menu {
+  position: absolute;
+  inset: calc(100% + 0.45rem) 0 auto auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 0.35rem;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: min(32rem, 65dvh);
+  scroll-margin-block: 0.75rem;
+  overflow-y: auto;
+  padding: 0.6rem;
+  border: 1px solid var(--af-border-strong);
+  border-radius: 0.85rem;
+  background: var(--af-surface-solid);
+  box-shadow: var(--af-shadow-lg);
+}
+
+.af-detail-menu p {
+  width: 100%;
+  padding: 0.45rem 0.65rem 0.25rem;
+  color: var(--af-text-soft);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.af-detail-menu :is(button, a) {
+  justify-content: flex-start;
+  width: 100%;
+  padding-inline: 0.65rem;
+  color: var(--af-text);
+  text-align: start;
+  font-weight: 500;
+}
+
+.af-detail-menu svg { color: var(--af-text-soft); }
+
+.af-detail-manage {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--af-border);
+  padding-top: 0.4rem;
+}
+
+.af-detail-manage p { grid-column: 1 / -1; }
+
+@media (max-width: 600px) {
+  .af-detail-location { padding-top: 0.75rem; }
+  .af-detail-heading { padding-bottom: 1rem; }
+  .af-detail-actions { width: 100%; }
+  .af-detail-tool-row { gap: 0; }
+  .af-detail-tool-row > :is(button, a),
+  .af-more-tools summary {
+    gap: 0.35rem;
+    padding-inline: 0.4rem;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .af-detail-actions button { padding-inline: 0.6rem; }
+  .af-detail-sharing [data-open-editor-dialog] svg { display: none; }
+  .af-detail-tool-row > :is(button, a) { padding-inline: 0.2rem; }
+  .af-detail-menu,
+  .af-detail-manage { grid-template-columns: 1fr; }
+}
