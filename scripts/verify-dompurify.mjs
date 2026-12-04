@@ -16,7 +16,7 @@ import process from 'node:process';
 import { URL, fileURLToPath } from 'node:url';
 import { auditRepositoryLicenses } from './license-audit/verify-dependency-licenses.mjs';
 
-const EXPECTED = '3.4.17';
+const EXPECTED = '3.5.1';
 
 auditRepositoryLicenses();
 
