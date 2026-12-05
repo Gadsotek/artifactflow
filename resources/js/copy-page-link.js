@@ -29,6 +29,7 @@ async function copyText(value) {
 }
 
 for (const trigger of document.querySelectorAll('[data-copy-page-link]')) {
+  let clearStatus;
   trigger.addEventListener('click', async () => {
     const url = trigger.getAttribute('data-copy-page-link-url');
     const control = trigger.closest('[data-copy-page-link-control]');
@@ -44,9 +45,13 @@ for (const trigger of document.querySelectorAll('[data-copy-page-link]')) {
       const copied = await copyText(url);
 
       if (status instanceof HTMLElement) {
+        window.clearTimeout(clearStatus);
         status.textContent = copied
           ? 'Page link copied.'
           : 'Copy failed. Use the page URL from your browser.';
+        clearStatus = window.setTimeout(() => {
+          status.textContent = '';
+        }, 5000);
       }
     } finally {
       trigger.disabled = false;

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./navigation.css";
+@import "./page-detail.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -1496,55 +1497,6 @@ a {
   display: block !important;
 }
 
-.af-page-tools {
-  position: sticky;
-  top: 8.4rem;
-  z-index: 15;
-  display: flex;
-  width: fit-content;
-  max-width: 100%;
-  gap: 0.25rem;
-  margin: 0 auto 1rem;
-  overflow-x: auto;
-  border: 1px solid var(--af-border);
-  border-radius: 0.95rem;
-  padding: 0.35rem;
-  background: color-mix(in srgb, var(--af-surface-solid) 88%, transparent);
-  box-shadow: var(--af-shadow-sm);
-  backdrop-filter: blur(18px);
-}
-
-.af-page-tools :is(button, a) {
-  display: inline-flex;
-  min-height: 2.55rem;
-  align-items: center;
-  gap: 0.45rem;
-  border: 0;
-  border-radius: 0.65rem;
-  padding: 0.55rem 0.72rem;
-  background: transparent;
-  color: var(--af-text-soft);
-  font-size: 0.7rem;
-  font-weight: 720;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.af-page-tools :is(button, a):hover {
-  background: var(--af-accent-soft);
-  color: var(--af-accent);
-}
-
-.af-page-tools svg {
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-}
-
 .af-page-presence {
   display: inline-flex;
   min-height: 2.35rem;
@@ -1556,7 +1508,8 @@ a {
   color: var(--af-accent);
   font-size: 0.75rem;
   font-weight: 720;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .af-page-presence[hidden] {
@@ -1951,11 +1904,6 @@ a {
 .af-app-surface .text-zinc-600,
 .af-app-surface .text-zinc-500 {
   color: var(--af-text-soft) !important;
-}
-
-.af-page-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
 }
 
 .af-admin-page > section:first-of-type > div:first-child {
@@ -2353,10 +2301,6 @@ a {
     grid-template-columns: 1fr;
   }
 
-  .af-page-tools {
-    top: 0.75rem;
-  }
-
   .af-auth-shell {
     grid-template-columns: 1fr;
   }
@@ -2405,14 +2349,6 @@ a {
     font-size: 0.75rem;
   }
 
-  .af-page-actions {
-    gap: 0.45rem;
-  }
-
-  .af-page-actions [data-copy-page-link-status] {
-    display: none;
-  }
-
   .af-document-sidebar {
     grid-template-columns: 1fr;
   }
@@ -2437,10 +2373,6 @@ a {
 
   .af-member-actions form {
     flex-wrap: wrap;
-  }
-
-  .af-page-tools button span {
-    display: none;
   }
 
   .af-artifact-profile {

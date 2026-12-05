@@ -63,7 +63,7 @@ final readonly class PageDetailViewData
      *     contentEditorLabel: string,
      *     externalShareInventory: ExternalShareInventoryPage,
      *     externalShareMaxExpiryHours: int,
-     *     externalSharingEnabled: bool,
+     *     externalSharingUnavailableReason: string|null,
      *     metadataCategories: list<Category>,
      *     metadataOwners: list<User>,
      *     metadataParentPages: list<Page>,
@@ -112,6 +112,9 @@ final readonly class PageDetailViewData
         $externalSharingPolicy = $this->externalSharingPolicy->current();
         $pageMoveTargets = $this->moveOptions->forPage($actor, $page);
         $contentEditorAction = $this->contentEditorAction($page->type);
+        $pdfEnabled = $this->pdfProcessorConfiguration->enabled();
+        $xlsxEnabled = $this->xlsxProcessorConfiguration->enabled();
+        $docxEnabled = $this->docxProcessorConfiguration->enabled() && $pdfEnabled;
 
         return [
             'artifactPreviewUrl' => $content->artifactPreviewUrl,
@@ -149,7 +152,14 @@ final readonly class PageDetailViewData
                 ? $this->externalShares->forPage($actor, $page->uid)
                 : new ExternalShareInventoryPage([], false),
             'externalShareMaxExpiryHours' => $externalSharingPolicy->maxExpiryHours,
-            'externalSharingEnabled' => $externalSharingPolicy->enabled,
+            'externalSharingUnavailableReason' => match (true) {
+                !$externalSharingPolicy->enabled => 'External sharing is disabled for this installation. A System Admin can enable it in installation settings.',
+                $page->status === PageStatus::Archived => 'Archived pages cannot be shared externally.',
+                $page->type === PageType::Pdf && !$pdfEnabled => 'PDF artifacts are disabled for this installation. Existing links remain unavailable until PDF support is enabled again.',
+                $page->type === PageType::Xlsx && !$xlsxEnabled => 'Excel workbook artifacts are disabled for this installation.',
+                $page->type === PageType::Docx && !$docxEnabled => 'Word document artifacts are disabled for this installation.',
+                default => null,
+            },
             // The pickers only render inside the canEdit metadata form; skip their
             // queries entirely for viewers who cannot edit.
             'metadataCategories' => $canEdit ? $this->metadataOptions->categoriesFor([$page->workspace_uid]) : [],
@@ -168,12 +178,11 @@ final readonly class PageDetailViewData
             'pagePresenceActorName' => $actor->name,
             'pagePresenceActorUid' => $actor->uid,
             'pagePresenceEnabled' => $this->realtimeConfiguration->enabled(),
-            'pdfArtifactsEnabled' => $this->pdfProcessorConfiguration->enabled(),
+            'pdfArtifactsEnabled' => $pdfEnabled,
             'pdfExtractionStatus' => $this->pdfExtractionStatus($page, $content->version),
-            'xlsxArtifactsEnabled' => $this->xlsxProcessorConfiguration->enabled(),
+            'xlsxArtifactsEnabled' => $xlsxEnabled,
             'xlsxFacts' => $this->xlsxFacts($page, $content->version),
-            'docxArtifactsEnabled' => $this->docxProcessorConfiguration->enabled()
-                && $this->pdfProcessorConfiguration->enabled(),
+            'docxArtifactsEnabled' => $docxEnabled,
             'docxFacts' => $this->docxFacts($page, $content->version),
             'pageProvenance' => $content->version instanceof PageVersion
                 ? $this->provenance->forVersion($content->version)
