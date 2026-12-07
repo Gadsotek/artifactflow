@@ -3,14 +3,14 @@ import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const EXPECTED_VERSION = '0.17.2';
+const EXPECTED_VERSION = '0.18.0';
 const EXPECTED_NODE_RANGE = '>=20.18.1';
-const EXPECTED_LOCK_SHA256 = '39cf771adeb2a0578529b1581f6e94d81e086dad11d9e555f15e70bd13df1431';
+const EXPECTED_LOCK_SHA256 = '419042f329ff0d01752ef71b9fea9525e1a7e02e8ead95371fe8f18c9c0565f6';
 const EXPECTED_QS_VERSION = '6.16.1';
 const EXPECTED_UNDICI_VERSION = '7.30.1';
 const MINIMUM_NODE_VERSION = [20, 18, 1];
 const EXPECTED_INTEGRITY =
-  'sha512-lpzdeJYWyKIMTnoe5UgV5CDzIMH+JK9UKMO0ied6bh8Lb/bVrQ7QM9uKhSsgnQvmnkrh3k7gGhEhCjziHlMV4Q==';
+  'sha512-wb3/052DM/ANwsIIvEvAg5SFSm62WA0LxOcSeVAc1nIRT1WCPEdE9dq70Lku4uJ92prTjdMajiSJwVLErWaVZg==';
 const EXPECTED_QS_INTEGRITY =
   'sha512-5Px6J7rfHBAGUhNQ3es4YzcOdBBw0SDcVtThJml4RdnKw4tKs2epA0kPZ+K8X+WiHktT93RHVcQ/3ym5aTCgtg==';
 const EXPECTED_UNDICI_INTEGRITY =
