@@ -37,7 +37,7 @@ test('personal navigation supports favorites, recents, keyboard search and mobil
     page.getByRole('link', { name: 'New page', exact: true }).first(),
   ).not.toHaveAttribute('href', /parent_page_uid/u);
   await page.getByRole('button', { name: 'Favorite', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Remove favorite', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Favorite', exact: true, pressed: true })).toBeVisible();
   await page.getByRole('link', { name: 'Favorites', exact: true }).first().click();
   await expect(page.getByRole('link', { name: new RegExp(title, 'u') })).toBeVisible();
   await page.getByRole('link', { name: 'Recently opened', exact: true }).first().click();

@@ -644,7 +644,7 @@ final class PageCreationHttpTest extends TestCase
                 'status' => 'draft',
                 'html_file' => UploadedFile::fake()->createWithContent(
                     'prototype.html',
-                    '<!doctype html><html><body><h1>Prototype</h1></body></html>',
+                    '<!doctype html><html><body><h1>Prototype preview content</h1></body></html>',
                 ),
             ]);
 
@@ -655,7 +655,7 @@ final class PageCreationHttpTest extends TestCase
         $this->assertSame(PageType::HtmlArtifact, $page->type);
         $this->assertSame(PageVersionSource::Upload, $version->source);
         Storage::disk('artifacts')->assertExists($version->content_storage_path);
-        $this->assertStringContainsString('Prototype', (string) $version->extracted_text);
+        $this->assertStringContainsString('Prototype preview content', (string) $version->extracted_text);
 
         $detailResponse = $this->actingAs($editor)->get("/pages/{$page->uid}");
         $detailResponse->assertOk()
@@ -670,7 +670,7 @@ final class PageCreationHttpTest extends TestCase
             ->assertSee('referrerpolicy="no-referrer"', false)
             ->assertSee("src=\"http://artifacts.example.test/artifact-previews/{$page->uid}/versions/{$version->uid}", false)
             ->assertDontSee("href=\"http://artifacts.example.test/artifact-previews/{$page->uid}/versions/{$version->uid}", false)
-            ->assertDontSee('<h1>Prototype</h1>', false);
+            ->assertDontSee('<h1>Prototype preview content</h1>', false);
 
         // The only new-tab link is recovery through the authenticated app page.
         // Raw artifact links remain forbidden by the assertions above.

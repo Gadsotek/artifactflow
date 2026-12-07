@@ -524,42 +524,6 @@
   line-height: 1.6;
   color: var(--af-text-soft);
 }
-.af-document-layout .af-page-tools {
-  overflow: visible;
-  flex-wrap: wrap;
-}
-.af-document-layout .af-page-tools button span {
-  display: inline;
-}
-.af-page-tools > button:first-child {
-  background: var(--af-accent-soft);
-  color: var(--af-accent-ink);
-}
-.af-more-tools {
-  position: relative;
-}
-.af-more-tools summary {
-  cursor: pointer;
-  padding: 0.65rem 0.8rem;
-  font-size: 0.8rem;
-  border-radius: 0.5rem;
-}
-.af-more-tools > div {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.5rem);
-  display: grid;
-  width: min(17rem, 80vw);
-  padding: 0.5rem;
-  background: var(--af-surface-solid);
-  border: 1px solid var(--af-border-strong);
-  border-radius: 0.75rem;
-  box-shadow: var(--af-shadow-lg);
-}
-.af-more-tools button {
-  width: 100%;
-  text-align: left;
-}
 .af-version-technical summary {
   cursor: pointer;
 }
@@ -842,9 +806,6 @@
   }
   .af-quick-results {
     max-height: 45dvh;
-  }
-  .af-page-actions {
-    flex-wrap: wrap;
   }
 }
 @media (max-width: 680px) {

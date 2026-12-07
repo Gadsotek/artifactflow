@@ -1,6 +1,5 @@
 @use('App\Domain\ExternalSharing\ExternalShareMode')
 @use('App\Domain\ExternalSharing\ExternalShareStatus')
-@use('App\Domain\PageCatalog\PageStatus')
 @use('App\Domain\PageCatalog\PageType')
 
 <dialog
@@ -20,26 +19,8 @@
         </div>
 
         <div class="af-dialog-scroll space-y-6">
-            @if (!$externalSharingEnabled)
-                <div class="af-callout" data-external-sharing-disabled>
-                    External sharing is disabled for this installation. A System Admin can enable it in installation settings.
-                </div>
-            @elseif ($page->status === PageStatus::Archived)
-                <div class="af-callout" data-external-sharing-disabled>
-                    Archived pages cannot be shared externally.
-                </div>
-            @elseif ($page->type === PageType::Pdf && !$pdfArtifactsEnabled)
-                <div class="af-callout" data-external-sharing-disabled>
-                    PDF artifacts are disabled for this installation. Existing links remain unavailable until PDF support is enabled again.
-                </div>
-            @elseif ($page->type === PageType::Xlsx && !$xlsxArtifactsEnabled)
-                <div class="af-callout" data-external-sharing-disabled>
-                    Excel workbook artifacts are disabled for this installation.
-                </div>
-            @elseif ($page->type === PageType::Docx && !$docxArtifactsEnabled)
-                <div class="af-callout" data-external-sharing-disabled>
-                    Word document artifacts are disabled for this installation.
-                </div>
+            @if ($externalSharingUnavailableReason !== null)
+                <div class="af-callout" data-external-sharing-disabled>{{ $externalSharingUnavailableReason }}</div>
             @else
                 <section aria-labelledby="external-share-create-title">
                     <h3 class="text-sm font-semibold text-zinc-950 dark:text-zinc-50" id="external-share-create-title">Create an external link</h3>

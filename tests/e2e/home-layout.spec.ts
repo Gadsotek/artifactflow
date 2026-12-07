@@ -134,7 +134,7 @@ test('home layout integrates personal sections and keeps search and workspace le
     await page.getByRole('button', { name: 'Save page' }).click();
     await expect(page).toHaveURL(/\/pages\/[0-9a-hjkmnp-tv-z]{26}$/u);
     await page.getByRole('button', { name: 'Favorite', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Remove favorite', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Favorite', exact: true, pressed: true })).toBeVisible();
   }
 
   await page.goto('/dashboard');
