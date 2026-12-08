@@ -109,7 +109,7 @@ final class ArtifactPreviewDocumentGuard
         $foreignContent = new ArtifactPreviewForeignContentState();
         $openFramesets = 0;
         $openSelects = 0;
-        $selectForeignDepth = null;
+        $selectForeignDepth = 0;
         $selectNoframesRawTextAlternate = false;
         $foreignEndTagIntegrationPointAlternate = false;
 
@@ -241,14 +241,14 @@ final class ArtifactPreviewDocumentGuard
                     && $foreignContent->currentElementIsHtmlIntegrationPoint();
 
                 if ($openSelects > 0) {
-                    $selectDepth = $selectForeignDepth ?? 0;
+                    $selectDepth = $selectForeignDepth;
 
                     if ($foreignContent->hasOpenElementAtOrAfterDepth($tag['name'], $selectDepth)) {
                         $foreignContent->consumeEndTag($tag['name']);
                     } elseif ($tag['name'] === 'select') {
                         $foreignContent->restoreDepth($selectDepth);
                         --$openSelects;
-                        $selectForeignDepth = null;
+                        $selectForeignDepth = 0;
                     } elseif (in_array($tag['name'], ['option', 'optgroup'], true)) {
                         // Closing an HTML select child implicitly pops any open
                         // foreign descendants. Preserve the foreign ancestors
@@ -389,9 +389,9 @@ final class ArtifactPreviewDocumentGuard
                         // of allowing a false script RAWTEXT state to hide
                         // later markup.
                         if ($openSelects > 0) {
-                            $foreignContent->restoreDepth($selectForeignDepth ?? 0);
+                            $foreignContent->restoreDepth($selectForeignDepth);
                             --$openSelects;
-                            $selectForeignDepth = null;
+                            $selectForeignDepth = 0;
                         } else {
                             ++$openSelects;
                             $selectForeignDepth = $foreignDepthBeforeTag;

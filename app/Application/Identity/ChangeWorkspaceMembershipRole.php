@@ -300,7 +300,7 @@ final readonly class ChangeWorkspaceMembershipRole
                 continue;
             }
 
-            if ($beforeRole === WorkspaceRole::Admin && $afterRole !== WorkspaceRole::Admin) {
+            if ($beforeRole === WorkspaceRole::Admin) {
                 $restrictedPageWorkspaceUids[] = $workspaceUid;
             }
         }

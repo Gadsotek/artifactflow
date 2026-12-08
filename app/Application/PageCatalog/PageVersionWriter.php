@@ -169,10 +169,7 @@ final readonly class PageVersionWriter
                 throw new RuntimeException($failureMessage);
             }
 
-            if (
-                $prepared->derivative instanceof PreparedArtifactDerivative
-                && is_string($derivativeStoragePath)
-            ) {
+            if ($prepared->derivative instanceof PreparedArtifactDerivative) {
                 $prepared->derivative->stagedContent->promoteTo(
                     $derivativeStoragePath,
                     'Failed to store artifact derivative.',
