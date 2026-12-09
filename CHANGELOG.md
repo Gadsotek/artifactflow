@@ -37,12 +37,13 @@ external links, and reorganizes the artifact detail page.
   [#283](https://github.com/Gadsotek/artifactflow/pull/283)
 - Update the reviewed MCP bridge to `mcp-remote` 0.18.0 and the separately
   distributed Claude Desktop extension to 1.0.14. Refresh the locked PHP and
-  JavaScript dependencies. Use the December 6 Playwright build with the WebKit
-  navigation fix and have Dependabot skip the obsolete November build.
+  JavaScript dependencies.
   [#292](https://github.com/Gadsotek/artifactflow/pull/292) ·
-  [#293](https://github.com/Gadsotek/artifactflow/pull/293) ·
-  [#294](https://github.com/Gadsotek/artifactflow/pull/294) ·
-  [#295](https://github.com/Gadsotek/artifactflow/pull/295)
+  [#293](https://github.com/Gadsotek/artifactflow/pull/293)
+- Update GitHub Actions' `actions/setup-node` to 7.2.0. Keep the December 6
+  Playwright build with the WebKit navigation fix and review further 1.66.0
+  prereleases manually. [#296](https://github.com/Gadsotek/artifactflow/pull/296) ·
+  [#298](https://github.com/Gadsotek/artifactflow/pull/298)
 
 ### Security and maintenance
 
