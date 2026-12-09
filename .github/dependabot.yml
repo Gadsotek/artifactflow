@@ -19,9 +19,11 @@ updates:
       cronjob: '30 1 * * *'
       timezone: Etc/UTC
     ignore:
-      # Review further 1.66.0 prerelease pins manually for the WebKit navigation fix.
+      # These builds predate the WebKit navigation fix verified by the browser suite.
       - dependency-name: '@playwright/test'
-        versions: ['>=1.66.0-0 <1.66.0']
+        versions:
+          - '1.66.0-alpha-1793916328000'
+          - '1.66.0-alpha-1794252756000'
     groups:
       npm-minor-patch:
         update-types:

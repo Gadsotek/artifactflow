@@ -1,9 +1,26 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 // Keep setup diagnostics in the existing pre-browser tooling gate.
 import './e2e-app-command.test.mjs';
+
+test('Playwright pin provides the WebKit navigation fix', () => {
+  const { devDependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
+  const version = devDependencies['@playwright/test'];
+
+  if (version === '1.66.0-alpha-2026-12-06') return;
+
+  const stable = /^(\d+)\.(\d+)\.\d+$/u.exec(version);
+  assert.ok(stable, `Playwright ${version} is an unreviewed pin. See tests/e2e/README.md.`);
+
+  const [major, minor] = stable.slice(1).map(Number);
+  assert.ok(
+    major > 1 || (major === 1 && minor >= 66),
+    `Playwright ${version} predates the WebKit navigation fix. See tests/e2e/README.md.`,
+  );
+});
 
 test('CI browser dependency setup preserves signed sources and bounds installation', () => {
   execFileSync(
