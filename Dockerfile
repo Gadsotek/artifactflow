@@ -135,7 +135,7 @@ CMD ["sh", "/var/www/html/docker/start-local.sh"]
 FROM php:8.5.12-cli-alpine3.24@sha256:eef5baa8671b37f2909d4b2f1849ea663df6ff4fe8936f102208ce54f1e32e01 AS image-parser
 
 # Patch the pinned base's Alpine packages with targeted minimums. Use the same
-# OpenSSL, BusyBox, and libxml2 security floors as the production app.
+# OpenSSL, BusyBox, libxml2, and SQLite security floors as the production app.
 RUN apk add --no-cache --virtual .image-parser-build-deps \
         $PHPIZE_DEPS \
         libjpeg-turbo-dev \
@@ -158,6 +158,7 @@ RUN apk add --no-cache --virtual .image-parser-build-deps \
         "musl-utils>=1.2.6-r3" \
         "openssl>=3.5.10-r0" \
         socat=1.8.1.3-r0 \
+        "sqlite-libs>=3.54.1-r0" \
     && apk del .image-parser-build-deps
 
 COPY image-parser /srv/image-parser
@@ -238,7 +239,8 @@ COPY --from=frankenphp-security-builder /opt/artifactflow-frankenphp-notices /us
 # PostgreSQL client library findings against 18.4-r0 are fixed in 18.5-r0;
 # Brotli CVE-2026-111497 is fixed in 1.2.1-r0;
 # curl/libcurl CVE-2026-92392 is fixed in 8.23.0-r0;
-# libxml2 CVE-2026-11979 is fixed in 2.13.9-r5.
+# libxml2 CVE-2026-11979 is fixed in 2.13.9-r5;
+# SQLite fixes are available in 3.54.1-r0.
 RUN setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp \
     && apk add --no-cache \
         "brotli-libs>=1.2.1-r0" \
@@ -253,7 +255,8 @@ RUN setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp \
         "libxml2>=2.13.9-r5" \
         "musl>=1.2.6-r3" \
         "musl-utils>=1.2.6-r3" \
-        "openssl>=3.5.10-r0"
+        "openssl>=3.5.10-r0" \
+        "sqlite-libs>=3.54.1-r0"
 
 RUN install-php-extensions \
     bcmath \

@@ -61,6 +61,7 @@ final class ImageParserIsolationConfigurationTest extends TestCase
         $this->assertStringContainsString('"libcrypto3>=3.5.10-r0"', $parserRuntime);
         $this->assertStringContainsString('"libssl3>=3.5.10-r0"', $parserRuntime);
         $this->assertStringContainsString('"openssl>=3.5.10-r0"', $parserRuntime);
+        $this->assertStringContainsString('"sqlite-libs>=3.54.1-r0"', $parserRuntime);
         $this->assertStringNotContainsString('webp', strtolower($parserStage));
         $this->assertStringNotContainsString('PHP_CLI_SERVER_WORKERS=', $parserStage);
         $this->assertStringContainsString('CMD ["/srv/image-parser/start.sh"]', $parserStage);

@@ -87,6 +87,7 @@ final class DocxProcessorIsolationConfigurationTest extends TestCase
         $this->assertStringContainsString('"libcrypto3>=3.5.10-r0"', $runtimeStage);
         $this->assertStringContainsString('"libssl3>=3.5.10-r0"', $runtimeStage);
         $this->assertStringContainsString('"openssl>=3.5.10-r0"', $runtimeStage);
+        $this->assertStringContainsString('"sqlite-libs>=3.54.1-r0"', $runtimeStage);
         $this->assertStringNotContainsString('apt-get', $dockerfile);
         $this->assertStringNotContainsString('dpkg', $dockerfile);
         $this->assertStringContainsString('USER docx-processor', $dockerfile);

@@ -59,6 +59,7 @@ RUN apk add --no-cache \
         "musl>=1.2.6-r3" \
         "musl-utils>=1.2.6-r3" \
         "openssl>=3.5.10-r0" \
+        "sqlite-libs>=3.54.1-r0" \
         tzdata=2026f-r0 \
         util-linux=2.42.3-r1 \
     && addgroup -S -g 10004 docx-processor \

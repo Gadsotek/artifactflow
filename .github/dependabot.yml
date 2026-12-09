@@ -18,6 +18,10 @@ updates:
       interval: cron
       cronjob: '30 1 * * *'
       timezone: Etc/UTC
+    ignore:
+      # This November build predates the WebKit navigation fix used by the browser suite.
+      - dependency-name: '@playwright/test'
+        versions: ['1.66.0-alpha-1794252756000']
     groups:
       npm-minor-patch:
         update-types:

@@ -292,6 +292,7 @@ final class CiCoverageGateConfigurationTest extends TestCase
         $this->assertStringContainsString('"libcrypto3>=3.5.10-r0"', $productionStage);
         $this->assertStringContainsString('"libssl3>=3.5.10-r0"', $productionStage);
         $this->assertStringContainsString('"openssl>=3.5.10-r0"', $productionStage);
+        $this->assertStringContainsString('"sqlite-libs>=3.54.1-r0"', $productionStage);
         $this->assertStringContainsString('/var/www/html/docker/healthcheck-app.sh', $dockerfile);
         $this->assertStringContainsString('worker|scheduler', $healthcheck);
         $workerHealthcheckPosition = strpos($healthcheck, 'worker|scheduler');

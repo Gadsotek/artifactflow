@@ -33,6 +33,7 @@ final class XlsxProcessorSpikeContractTest extends TestCase
         $this->assertStringContainsString('"busybox>=1.37.0-r32"', $baseStage);
         $this->assertStringContainsString('"libcrypto3>=3.5.10-r0"', $baseStage);
         $this->assertStringContainsString('"libssl3>=3.5.10-r0"', $baseStage);
+        $this->assertStringContainsString('"sqlite-libs>=3.54.1-r0"', $baseStage);
         $this->assertStringContainsString('npm ci --ignore-scripts', $stage);
         $this->assertStringContainsString('COPY package.json package-lock.json', $stage);
         $this->assertStringContainsString('COPY --chown=xlsx-spike:xlsx-spike src ./src', $stage);

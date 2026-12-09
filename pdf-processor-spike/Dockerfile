@@ -33,7 +33,7 @@ ARG PDFBOX_VERSION=3.0.8
 ARG PDFBOX_SHA512=768847238f683568507bf73570a2b6fedcbe58b25c7b4f97fba536ba110b290fe96ba065aed58629d41fb94857d76bc1978c2f31d294b553c69f287f71ee9600
 
 # Patch the pinned base's Alpine packages with targeted minimums. Use the same
-# OpenSSL, BusyBox, and libxml2 security floors as the production app.
+# OpenSSL, BusyBox, libxml2, and SQLite security floors as the production app.
 RUN apk add --no-cache \
         "brotli-libs>=1.2.1-r0" \
         "busybox>=1.37.0-r32" \
@@ -47,6 +47,7 @@ RUN apk add --no-cache \
         "musl-utils>=1.2.6-r3" \
         openjdk21-jre-headless=21.0.13.1_p2-r0 \
         "openssl>=3.5.10-r0" \
+        "sqlite-libs>=3.54.1-r0" \
         "zlib>=1.4-r0" \
     && addgroup -S -g 10002 pdf-spike \
     && adduser -S -D -H -u 10002 -G pdf-spike -s /sbin/nologin pdf-spike
