@@ -4,6 +4,77 @@ All notable changes to ArtifactFlow will be documented here.
 
 Review each release's upgrade notes before updating an installation.
 
+## v1.1.0 — 2026-12-09
+
+This release expands MCP search and page organization, adds version-pinned
+external links, and reorganizes the artifact detail page.
+
+### Added
+
+- System Admins can enable MCP passage retrieval in Installation settings. It is
+  off by default. `search_passages` requires both `mcp:search` and `mcp:read`
+  and returns excerpts with citations to the exact retained revision. It
+  indexes current Markdown, static HTML, and stored text from enabled PDF and
+  DOCX artifacts. [#267](https://github.com/Gadsotek/artifactflow/pull/267) ·
+  [MCP guide](docs/operations/mcp.md#passage-retrieval)
+- MCP clients can use ranked search, paginated results, text-only reads, and
+  workspace trees. Artifact pages can record the original document date,
+  related pages, and grounding sources. Workspace and category hubs give
+  readers a place to start. Proposed replacements can be reviewed in the app,
+  and permanent deletion through MCP requires browser approval from a workspace
+  administrator. [#275](https://github.com/Gadsotek/artifactflow/pull/275)
+- Authorized MCP clients can list and revoke external shares and pin a new link
+  to a retained revision. Links created without a pin continue to follow the
+  current revision. [#275](https://github.com/Gadsotek/artifactflow/pull/275) ·
+  [External sharing](docs/architecture/external-sharing.md)
+
+### Changed
+
+- Workspace navigation and Library results make the hierarchy easier to follow.
+  The artifact detail page brings edit and replace actions next to the title,
+  groups sharing controls, and supports keyboard navigation in its action menus.
+  [#275](https://github.com/Gadsotek/artifactflow/pull/275) ·
+  [#283](https://github.com/Gadsotek/artifactflow/pull/283)
+- Update the reviewed MCP bridge to `mcp-remote` 0.18.0 and the separately
+  distributed Claude Desktop extension to 1.0.14. Refresh the locked PHP and
+  JavaScript dependencies. Use the December 6 Playwright build with the WebKit
+  navigation fix and have Dependabot skip the obsolete November build.
+  [#292](https://github.com/Gadsotek/artifactflow/pull/292) ·
+  [#293](https://github.com/Gadsotek/artifactflow/pull/293) ·
+  [#294](https://github.com/Gadsotek/artifactflow/pull/294) ·
+  [#295](https://github.com/Gadsotek/artifactflow/pull/295)
+
+### Security and maintenance
+
+- Update Mermaid's DOMPurify dependency to 3.5.1. Raise the production Alpine
+  minimums for OpenSSL, BusyBox, and libxml2 where installed, and refresh the
+  PDF processor's build and runtime libseccomp pins to `2.6.2-r0`.
+  [#282](https://github.com/Gadsotek/artifactflow/pull/282) ·
+  [#285](https://github.com/Gadsotek/artifactflow/pull/285) ·
+  [#293](https://github.com/Gadsotek/artifactflow/pull/293)
+- Require Alpine SQLite `3.54.1-r0` or newer in the application and processor
+  runtimes to address the SQLite advisories flagged by the production scan.
+  [#295](https://github.com/Gadsotek/artifactflow/pull/295) ·
+  [Alpine security data](https://secdb.alpinelinux.org/v3.24/main.json)
+
+### Upgrade from v1.0.2
+
+- Back up the database and private artifact storage. Apply the database
+  migrations with `make migrate` or your deployment's equivalent before serving
+  the new image. Update the app, artifact host, worker, scheduler, and each
+  enabled processor together using the verified release digests.
+  [Production operations guide](docs/operations/production.md)
+- Run `make reindex-search` after migrating to populate the new stemmed search
+  index and refresh the extracted text of existing HTML pages. If enabling MCP
+  passage retrieval, keep the worker running for the background backfill.
+  [Search maintenance](docs/operations/maintenance.md#search-maintenance)
+- Re-run `./scripts/connect-mcp.sh` to select the updated bridge. Administrators
+  distributing the Claude Desktop extension can build version 1.0.14 for users
+  to install separately. [Claude Desktop setup](docs/operations/mcp-desktop.md)
+- External sharing and the PDF, XLSX, and DOCX processors are off by default.
+  Follow their production-enablement checks, including the PDF prerequisite
+  for DOCX. [Release checklist](RELEASE-CHECKLIST.md)
+
 ## v1.0.2 — 2026-11-26
 
 Security and maintenance update for the application, document processors, and
