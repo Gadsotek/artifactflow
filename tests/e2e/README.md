@@ -3,10 +3,10 @@
 Run browser tests only through `make e2e`; the wrapper supplies an isolated database, application
 stack, and artifact origin.
 
-Playwright is temporarily pinned to a daily build with the
+Use a stable Playwright release at or above 1.66.0, which includes the
 [WebKit provisional navigation fix](https://github.com/microsoft/playwright/pull/44400).
 Playwright 1.65.2 aborts when clicking the artifact preview notice's recovery link even though
-the application page loads. Return to a stable Playwright release once it includes the fix.
+the application page loads.
 
 Set `PLAYWRIGHT_OUTPUT_DIR` and `PLAYWRIGHT_HTML_OUTPUT_DIR` to fresh temporary directories when
 you need to preserve an earlier run's traces and report.
