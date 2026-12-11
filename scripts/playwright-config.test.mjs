@@ -10,8 +10,6 @@ test('Playwright pin provides the WebKit navigation fix', () => {
   const { devDependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
   const version = devDependencies['@playwright/test'];
 
-  if (version === '1.66.0-alpha-2026-12-06') return;
-
   const stable = /^(\d+)\.(\d+)\.\d+$/u.exec(version);
   assert.ok(stable, `Playwright ${version} is an unreviewed pin. See tests/e2e/README.md.`);
 

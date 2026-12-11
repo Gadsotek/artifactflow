@@ -106,6 +106,7 @@ test('artifact detail actions and grouped disclosure work with keyboard and touc
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
   await expect(metadata).toBeFocused();
+  await expect(metadata).toHaveAttribute('data-editor-dialog-trigger-ready', '');
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Metadata' });
   await expect(dialog).toBeVisible();
