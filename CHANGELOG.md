@@ -4,6 +4,25 @@ All notable changes to ArtifactFlow will be documented here.
 
 Review each release's upgrade notes before updating an installation.
 
+## v1.1.1 — 2026-12-11
+
+This security maintenance release updates Laravel from 13.45.0 to 13.46.0,
+addressing all six advisories reported by the Composer audit.
+[Laravel 13.46.0](https://github.com/laravel/framework/releases/tag/v13.46.0) ·
+[#305](https://github.com/Gadsotek/artifactflow/pull/305)
+
+- Use stable Playwright 1.66.0 for the WebKit preview recovery test and wait for
+  the Metadata dialog handler before testing keyboard activation.
+  [#305](https://github.com/Gadsotek/artifactflow/pull/305)
+- Update the development-only Rector dependency to 2.9.4.
+  [#303](https://github.com/Gadsotek/artifactflow/pull/303)
+
+### Upgrade from v1.1.0
+
+- Back up the database and private artifact storage, then update the app,
+  artifact host, worker, scheduler, and each enabled processor using the
+  v1.1.1 release digests. [Production operations guide](docs/operations/production.md)
+
 ## v1.1.0 — 2026-12-09
 
 This release expands MCP search and page organization, adds version-pinned
