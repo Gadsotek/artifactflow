@@ -60,11 +60,11 @@
     "@tailwindcss/vite": "^4.3.5",
     "concurrently": "^10.1.0",
     "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
     "laravel-vite-plugin": "^3.2.1",
     "prettier": "^3.10.2",
     "tailwindcss": "^4.3.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }
