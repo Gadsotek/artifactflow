@@ -1,14 +1,15 @@
 # ArtifactFlow
 
-**Keep AI-generated work useful beyond the chat.**
+**A home for everything you build with AI.**
 
-ArtifactFlow is an open-source, self-hosted workspace for AI-generated artifacts.
-Save, find, use, and share useful reports, calculators, dashboards, and documents.
-Colleagues work in the browser without Git or development tools; authorized MCP
-clients can retrieve the same artifacts and continue the work across AI tools.
+ArtifactFlow is an open-source, self-hosted artifact library that works across
+AI providers. Keep interactive tools, reports, and guides in one searchable
+workspace. Run tools in the browser, restore earlier versions, and decide who
+can open or edit each page.
 
-It preserves deliberate outputs, not conversations. There is no automatic
-chat capture, built-in AI generation, or required model subscription.
+Build a sprint planner with Claude, then ask Codex to add planned leave. Your
+team opens the updated planner at the same link, and its source and version
+history stay on your server. [Try the planner](https://artifactflow.app/#top).
 
 | Start here | Purpose |
 | --- | --- |
@@ -17,8 +18,9 @@ chat capture, built-in AI generation, or required model subscription.
 | [How it works](https://artifactflow.app/workflow/) | Follow an artifact through its next version |
 | [Documentation](https://github.com/Gadsotek/artifactflow/wiki/Documentation) | Find a task or reference |
 | [FAQ](https://github.com/Gadsotek/artifactflow/wiki/FAQ) | Formats, access, hosting, and limits |
+| [Releases](https://github.com/Gadsotek/artifactflow/releases) | Download the latest release and read the notes |
 
-Version 1.0 is the first stable release. Pin a release or verified image digest.
-An operator still maintains deployment, updates, backups, and security. Read the
+ArtifactFlow is in its stable 1.x release series. Pin a release or verified image
+digest. Operators manage deployment, updates, backups, and security. Read the
 [security model](https://github.com/Gadsotek/artifactflow/wiki/Security-Model)
 before deployment. Licensed AGPL-3.0-or-later with a separate commercial path.
