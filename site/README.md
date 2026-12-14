@@ -1,33 +1,30 @@
-# site/
+# ArtifactFlow website
 
-Static marketing/landing page for ArtifactFlow, an open-source, self-hosted workspace for
-AI-generated artifacts that individuals and teams can find, use, reuse, and share
-without Git or development tools. Lead with useful outputs and controlled sharing;
-explain MCP and isolation after the use case. It is published separately from the application and deliberately
-keeps the homepage focused on the product. The artifact-workflow, security, MCP, self-hosting,
-roadmap, and engineering-harness subpages hold the deeper explanations. Three first-party
-guides answer common discovery questions with links to the repository evidence. Each route is
-an `index.html`, shared presentation lives in `assets/site.css`, the homepage composition
-uses `assets/home.css`, the visual journey uses `assets/workflow.css`, and every page
-loads the small `assets/theme.js` color-mode control before rendering. The homepage gallery and MCP reference load the deferred `assets/site.js` script. All content remains
-usable without JavaScript, with the color mode falling back to the visitor's
-system preference, and the site loads no remote runtime resources. Network
-access begins only when a visitor follows an external link.
+Static site for ArtifactFlow, an open-source, self-hosted workspace for AI-generated
+tools and documents. The homepage, README and social card share the headline
+“A home for everything you build with AI.” Describe the searchable artifact
+library in provider-neutral terms. Use named tools in examples that show how
+people can switch clients and keep their source, permissions and history.
+Generation and provider-specific runtimes stay outside ArtifactFlow.
 
-Typography uses system sans-serif fonts. Illustrations are native HTML/CSS/SVG;
-motion respects reduced-motion preferences. Screenshot previews show the real product,
-while the floating artifact cards are illustrative. No font downloads or animation library is required.
+The site ships separately from the application. Each route is an `index.html`.
+The shared styles live in `assets/site.css`. The homepage and workflow add
+`assets/home.css` and `assets/workflow.css` respectively. All pages load the
+local theme control before rendering. Only the homepage and MCP reference load
+`assets/site.js`. Keep content readable without JavaScript and serve all runtime
+assets locally.
 
-Keep copy aligned with `docs/architecture/external-sharing.md`: external sharing
-is disabled by default, expiring and one-time modes are exclusive, and one-time
-means one successful redemption with no time expiry, not one page view. The
-established session continues only while authorized. Both modes are revocable;
-bearer possession is not recipient identity and revocation cannot retract
-delivered content. PDF/XLSX/DOCX remain default-off. Explain operator responsibilities
-and keep illustrative workflows distinct from adoption evidence. The 1.0 release
-removes the alpha label without changing feature defaults, security disclosures,
-or release gates. Website deployment and release publication remain separate
-maintainer actions.
+The homepage planner is a fixed first-party example. Its two sample revisions
+illustrate how planned leave affects capacity. Only the local script handles the
+controls. Keep the static calculation readable without JavaScript. Never embed
+uploaded HTML or connect the example to an AI service or an installation.
+
+Follow the [external sharing contract](../docs/architecture/external-sharing.md).
+Sharing is off by default. A link can follow changes or pin a retained revision.
+Choose either expiring or one-time access. One-time allows one successful
+redemption with no time limit. Its established session continues while authorized.
+Both modes are revocable. Possession does not verify identity, and revocation
+cannot retract delivered content. PDF, XLSX and DOCX require explicit enablement.
 
 Canonical routes:
 
@@ -78,12 +75,9 @@ quick page search (`app-quick-navigation`), the interactive HTML planner
 (`app-artifact-live`), and the Markdown incident guide (`app-markdown`). Each
 has JPEG and AVIF versions at widths of 800, 1200, and 1600 pixels; the full-size
 JPEG uses the base filename without a width suffix.
-The capture also produces `artifactflow-social.png` at 1200 × 630 with the current
-Home screen fitted into the branded frame used for link previews.
-Home appears in the homepage hero. The Library, quick page search, HTML planner,
-and Markdown guide appear in a two-column gallery that stacks on small screens;
-every thumbnail opens the full-size image. The repository README shows Home and
-offers the other four in an expandable walkthrough.
+The capture also renders `artifactflow-social.png` at 1200 × 630 using the Library
+and the project mark. The homepage and repository README show the working planner
+and link to screenshots of the Library, Markdown guide, quick search and Home.
 
 For a supervised capture with the provided in-app browser, use
 `E2E_MARKETING_CAPTURE=manual E2E_GREP='prepare isolated marketing demo'` with the

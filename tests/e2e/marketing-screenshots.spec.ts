@@ -42,20 +42,29 @@ async function capture(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${output}/${name}.png`, animations: 'disabled' });
 }
 
-async function captureSocialCard(dashboard: Page): Promise<void> {
-  // The published artwork has a 752 × 507 browser viewport inside its branded frame.
-  await dashboard.setViewportSize({ width: 1504, height: 1014 });
-  const screen = await dashboard.screenshot({ animations: 'disabled' });
-  await dashboard.setViewportSize({ width: 1600, height: 1000 });
-  const artwork = readFileSync('site/assets/artifactflow-social.png');
-  const card = await dashboard.context().newPage();
+async function captureSocialCard(library: Page): Promise<void> {
+  const screen = await library.screenshot({ animations: 'disabled' });
+  const mark = readFileSync('site/assets/artifactflow-mark-light.svg');
+  const card = await library.context().newPage();
   await card.setViewportSize({ width: 1200, height: 630 });
   await card.setContent(`
-    <body style="margin:0">
-      <img width="1200" height="630" src="data:image/png;base64,${artwork.toString('base64')}">
-      <img width="752" height="507" style="position:absolute;left:411px;top:89px;border-radius:0 0 12px 12px"
-           src="data:image/png;base64,${screen.toString('base64')}">
-    </body>`);
+    <style>
+      body { margin: 0; background: #10111c; color: white; font: 26px system-ui; }
+      main { padding: 72px 0 0 62px; }
+      header { display: flex; align-items: center; font-weight: 750; letter-spacing: -1px; }
+      header img { margin-left: -10px; }
+      span { color: #a79fff; }
+      h1 { margin: 68px 0 32px; font-size: 60px; line-height: 1.06; letter-spacing: -2.5px; }
+      p { color: #cbcadf; line-height: 1.45; }
+      .library { position: absolute; top: 68px; left: 548px; border: 1px solid #49465f;
+        border-radius: 20px; box-shadow: 0 10px 130px #6150d851; }
+    </style>
+    <main>
+      <header><img width="66" src="data:image/svg+xml;base64,${mark.toString('base64')}">Artifact<span>Flow</span></header>
+      <h1>A home for<br>everything<br><span>you build with AI.</span></h1>
+      <p>An open-source artifact library<br>that works across AI providers.</p>
+      <img class="library" width="790" src="data:image/png;base64,${screen.toString('base64')}">
+    </main>`);
   await card.screenshot({ path: `${output}/artifactflow-social.png` });
   await card.close();
 }
@@ -77,10 +86,13 @@ test('marketing screenshots show a fictional team using the real application', a
   await expect(page.getByRole('heading', { name: 'Engineering', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Continue where you left off' })).toBeVisible();
   const workspaces = page.getByRole('complementary', { name: 'Workspaces' });
-  await expect(workspaces.getByRole('button', { name: '1 child workspace in Product design' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(workspaces.getByRole('button', { name: '1 child workspace in Engineering' })).toHaveAttribute('aria-expanded', 'true');
+  for (const [name, expanded] of [['Product design', 'false'], ['Engineering', 'true']]) {
+    const toggle = workspaces.getByRole('button', { name: `Child workspaces in ${name}`, exact: true });
+    await expect(toggle).toHaveAttribute('aria-expanded', expanded);
+    const branch = await toggle.getAttribute('aria-controls');
+    await expect(workspaces.locator(`#${branch} [data-workspace-option]`)).toHaveCount(1);
+  }
   await capture(page, 'app-dashboard');
-  await captureSocialCard(page);
   await page.goto(`/pages?workspace_uid=${demo.workspaceUid}`);
   const plannerCard = page.getByRole('link').filter({
     has: page.getByRole('heading', { name: 'Sprint capacity planner', exact: true }),
@@ -88,6 +100,7 @@ test('marketing screenshots show a fictional team using the real application', a
   await expect(plannerCard).toBeVisible();
   await expect(plannerCard).toHaveAttribute('href', new RegExp(`/pages/${demo.toolUid}$`, 'u'));
   await capture(page, 'app-library');
+  await captureSocialCard(page);
   await page.getByRole('button', { name: 'Search or jump to', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Find a page' }).fill('release');
   await expect(
@@ -101,7 +114,9 @@ test('marketing screenshots show a fictional team using the real application', a
   await expect(artifact.locator('#capacity')).toHaveText('39');
   await capture(page, 'app-artifact-live');
   await page.goto(`/pages/${demo.guideUid}`);
-  await expect(page.locator('[data-mermaid-diagram] svg')).toBeVisible();
+  const flow = page.locator('[data-mermaid-diagram] [data-mermaid-canvas] > svg').filter({ visible: true });
+  await expect(flow).toBeVisible();
+  await expect(flow).toContainText('Triage impact');
   await capture(page, 'app-markdown');
 });
 

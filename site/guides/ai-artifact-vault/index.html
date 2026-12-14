@@ -11,13 +11,13 @@
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://artifactflow.app/guides/ai-artifact-vault/">
 <meta property="og:site_name" content="ArtifactFlow">
-<meta property="og:image" content="https://artifactflow.app/assets/artifactflow-social.png">
-<meta property="og:image:alt" content="ArtifactFlow dark-mode dashboard beside the words Versioned artifact vault">
+<meta property="og:image" content="https://artifactflow.app/assets/artifactflow-social.png?v=20261213-2">
+<meta property="og:image:alt" content="A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="What Is an AI Artifact Vault? | ArtifactFlow">
 <meta name="twitter:description" content="Stable identity, authoritative content, versions, search, permissions, safe use, and audit for AI-generated artifacts.">
-<meta name="twitter:image" content="https://artifactflow.app/assets/artifactflow-social.png">
-<meta name="twitter:image:alt" content="ArtifactFlow dark-mode dashboard beside the words Versioned artifact vault">
+<meta name="twitter:image" content="https://artifactflow.app/assets/artifactflow-social.png?v=20261213-2">
+<meta name="twitter:image:alt" content="A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.">
 <meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)" data-theme-color="light">
 <meta name="theme-color" content="#0d0f13" media="(prefers-color-scheme: dark)" data-theme-color="dark">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -57,7 +57,7 @@
     <div class="shell">
       <p class="eyebrow">Guide · Category definition</p>
       <h1>What is an AI artifact vault?</h1>
-      <p class="lede">An AI artifact vault is a durable system of record for deliberate tools and documents created with AI. It preserves the selected output independently of its original chat and gives that output stable identity, authoritative content, retained versions, search, ownership, permissions, safe use, and audit history.</p>
+      <p class="lede">An artifact vault keeps the tools and documents you choose to save from AI conversations. It lets your team find the current version, see who changed it and decide who can use it.</p>
       <div class="detail-actions">
         <a class="button button-primary" href="/workflow/">See the ArtifactFlow lifecycle →</a>
         <a class="button" href="/guides/ai-artifact-storage/">Compare storage choices →</a>
@@ -69,32 +69,31 @@
     <div class="article-shell article-grid">
       <div class="article-content">
         <section id="problem">
-          <p class="kicker">The missing layer</p>
-          <h2>The useful result should outlive the conversation that produced it.</h2>
-          <p>AI chats are effective working spaces, but a finished calculator, briefing, diagram, screenshot, runbook, or one-file dashboard may need a different life. People must know which copy is authoritative, who owns it, who can use it, what changed, and whether executable content can be opened without inheriting the trust of the application around it.</p>
-          <p>A vault preserves the output, not the conversation. It does not try to become agent memory, a vector database, a chat archive, an AI generator, or a general software deployment platform.</p>
+          <p class="kicker">Example</p>
+          <h2>Which incident guide should the on-call engineer follow?</h2>
+          <p>You drafted the first guide in Claude. Another engineer corrected the escalation steps and added a diagram. A month later, the person handling an incident needs the current instructions. They can open the bookmarked page without tracking down either author or reading the original chat.</p>
         </section>
 
         <section id="properties">
           <p class="kicker">Essential properties</p>
-          <h2>A folder of generated files is not yet an artifact vault.</h2>
+          <h2>What a vault keeps track of</h2>
           <ul class="detail-list">
             <li><strong>Stable identity</strong>One artifact keeps the same record even as its title, description, tags, lifecycle state, or content changes.</li>
-            <li><strong>Authoritative payload</strong>The system retains authoritative source or retained original bytes that people and approved tools can retrieve again. Images retain normalized pixels only.</li>
+            <li><strong>Source files</strong>Keep editable Markdown and HTML source. Image uploads retain only the re-encoded pixels.</li>
             <li><strong>Immutable content versions</strong>Each retained content change creates a new revision instead of silently overwriting history.</li>
-            <li><strong>Search and ownership</strong>Artifacts stay findable and accountable outside the chat or laptop where they began.</li>
-            <li><strong>Permissions and audit</strong>Reads and writes pass through one authority model and important changes remain explainable.</li>
-            <li><strong>Format-aware safe use</strong>Markdown, executable HTML, images, and opt-in documents need different preview and processing boundaries.</li>
+            <li><strong>Search and ownership</strong>Search for the page by title, content or tag and see who owns it.</li>
+            <li><strong>Permissions and audit</strong>Permissions control access. Audit entries record important changes.</li>
+            <li><strong>Previews</strong>Markdown, executable HTML, images, and opt-in documents need different preview and processing boundaries.</li>
           </ul>
         </section>
 
         <section id="lifecycle">
           <p class="kicker">Identity and change</p>
-          <h2>Content history and ordinary metadata are different kinds of change.</h2>
-          <p>In ArtifactFlow, a page has a stable identity and a current version pointer. Retained source changes create immutable versions; metadata and draft state can change without manufacturing a content version. Reverting creates a new version copied from an older payload, so history remains append-only.</p>
+          <h2>What counts as a new version?</h2>
+          <p>Correcting the escalation steps adds a version. Retagging the guide changes its metadata. Restoring an older guide copies its content into a new version, so you can still inspect the intervening edits within retention limits.</p>
           <div class="callout">
-            <strong>Inspect the implementation contract</strong>
-            <p>The repository's <a href="https://github.com/Gadsotek/artifactflow/blob/main/docs/ARTIFACT-LIFECYCLE.md">artifact lifecycle document</a> defines current invariants, format payloads, draft behavior, version creation, and roadmap boundaries.</p>
+            <strong>How version history works</strong>
+            <p>The repository's <a href="https://github.com/Gadsotek/artifactflow/blob/main/docs/ARTIFACT-LIFECYCLE.md">artifact lifecycle document</a> explains what changes when you edit, restore or archive a page.</p>
           </div>
         </section>
 
@@ -107,13 +106,13 @@
 
         <section id="scope">
           <p class="kicker">ArtifactFlow today</p>
-          <h2>ArtifactFlow keeps a focused, testable scope.</h2>
-          <p>ArtifactFlow gives individuals and teams a shared workspace for useful AI-generated reports, calculators, dashboards, and documents. Colleagues can find and use finished outputs without Git or development tools. It combines previews, discovery, permissions, controlled sharing, retained versions, and authorized MCP access; these capabilities are not individually unique.</p>
+          <h2>What can I store in ArtifactFlow?</h2>
+          <p>Keep reports, calculators, dashboards and guides in a searchable library on your own server. Colleagues can open them in the browser without Git or an AI account.</p>
           <p>Personal and shared workspaces use roles and page permissions. External sharing is disabled by default: when enabled, expiring links allow multiple sessions until expiry, while one-time links allow one successful redemption with no time expiry. The established session continues while authorized. Both modes are revocable; possession does not prove recipient identity, and revocation cannot retract delivered content. See the <a href="/security/#external-sharing">sharing boundaries</a>.</p>
-          <p>Supported formats are Markdown with Mermaid, single-file HTML, normalized PNG/JPEG images, and default-off native-text PDF, typed XLSX, and searchable DOCX artifacts. Authorized MCP clients can retrieve supported content and append versions across tools. Git can complement this workflow. An operator must still maintain deployment, backups, updates, and security configuration.</p>
-          <p>Each binary format requires its explicitly enabled isolated processor boundary; DOCX additionally requires independent validation by the PDF processor. PDF OCR remains a later candidate. Broad public sharing, a marketplace, AI generation, general static hosting, and full Confluence parity are not part of the current product boundary.</p>
+          <p>Supported formats are Markdown with Mermaid, single-file HTML, normalized PNG/JPEG images, and default-off native-text PDF, typed XLSX, and searchable DOCX artifacts. Authorized MCP clients can retrieve supported content and append versions across tools. An operator must still maintain deployment, backups, updates, and security configuration.</p>
+          <p>Document formats require isolated processors. DOCX also requires independent validation by the PDF processor. There is no OCR.</p>
           <div class="page-links">
-            <a class="page-link" href="/workflow/"><strong>Artifact workflow</strong><span>Current identity, version, draft, metadata, and format invariants.</span></a>
+            <a class="page-link" href="/workflow/"><strong>Artifact workflow</strong><span>Follow a sprint planner from Claude to Codex.</span></a>
             <a class="page-link" href="/security/"><strong>Security architecture</strong><span>Maintained controls, threat boundaries, advisory safeguards, and residual risks.</span></a>
             <a class="page-link" href="/mcp/"><strong>MCP for approved agents</strong><span>Scoped search, bounded reads, format-specific creates and replacements, descriptions, organization, sharing, and reverts.</span></a>
             <a class="page-link" href="/guides/ai-artifact-storage/"><strong>Where should artifacts live?</strong><span>When chat, a shared drive, Git, static hosting, or a vault is the right home.</span></a>
@@ -134,10 +133,10 @@
 </main>
 
 <footer class="site-footer"><div class="shell"><div class="footer-grid">
-  <div><div class="footer-brand"><img class="footer-brand-mark" src="/assets/artifactflow-mark-light.svg" alt="" aria-hidden="true" width="512" height="512"><span>Artifact<span class="brand-flow">Flow</span></span></div><p class="footer-summary">The open-source, self-hosted workspace for AI-generated artifacts.</p></div>
+  <div><div class="footer-brand"><img class="footer-brand-mark" src="/assets/artifactflow-mark-light.svg" alt="" aria-hidden="true" width="512" height="512"><span>Artifact<span class="brand-flow">Flow</span></span></div><p class="footer-summary">A self-hosted library for AI-generated tools and documents.</p></div>
   <div class="footer-column"><strong>Product</strong><a href="/#product">Overview</a><a href="/workflow/">How it works</a><a href="/mcp/">MCP</a><a href="/security/">Security</a><a href="/self-hosting/">Self-hosting</a></div>
   <div class="footer-column"><strong>Explore</strong><a href="/guides/ai-artifact-vault/">What is an artifact vault?</a><a href="/guides/ai-artifact-storage/">Where should AI work live?</a><a href="/guides/safe-ai-generated-html/">Running generated HTML</a><a href="/roadmap/">Roadmap</a><a href="/engineering-harness/">Engineering harness</a><a href="/llms.txt">For AI readers</a></div>
   <div class="footer-column"><strong>Open source</strong><a href="https://github.com/Gadsotek/artifactflow">GitHub ↗</a><a href="https://github.com/Gadsotek/artifactflow/blob/main/THREAT-MODEL.md">Threat model</a><a href="https://github.com/Gadsotek/artifactflow/blob/main/SECURITY.md">Security policy</a><span>AGPL-3.0-or-later</span><a href="https://github.com/Gadsotek/artifactflow/blob/main/COMMERCIAL.md">Commercial licensing</a><a href="mailto:gadsotek@gmail.com">Contact</a></div>
-  </div><div class="footer-end"><span>© 2026 Gadsotek</span><span>Preserves the output, not the conversation.</span></div></div></footer>
+  </div><div class="footer-end"><span>© 2026 Gadsotek</span></div></div></footer>
 </body>
 </html>

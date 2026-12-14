@@ -115,6 +115,15 @@ final class PublicSiteSeoTest extends TestCase
                 );
             }
 
+            $previewAlt = 'A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.';
+            $this->assertSame(
+                $previewAlt,
+                $this->singleAttribute($xpath, '//meta[@property="og:image:alt"]', 'content', $relativePath),
+            );
+            $this->assertSame(
+                $previewAlt,
+                $this->singleAttribute($xpath, '//meta[@name="twitter:image:alt"]', 'content', $relativePath),
+            );
             $this->assertSame(
                 'summary_large_image',
                 $this->singleAttribute($xpath, '//meta[@name="twitter:card"]', 'content', $relativePath),
@@ -277,7 +286,7 @@ final class PublicSiteSeoTest extends TestCase
 
             if ($relativePath === 'site/index.html') {
                 $this->assertSame(
-                    '/assets/home.css?v=20260907-3',
+                    '/assets/home.css?v=20261214-1',
                     $this->singleAttribute($xpath, '//link[@rel="stylesheet"][2]', 'href', $relativePath),
                 );
             }
@@ -316,7 +325,7 @@ final class PublicSiteSeoTest extends TestCase
                     'defer',
                     $this->singleAttribute(
                         $xpath,
-                        '//script[@src="/assets/site.js?v=20260723-1"]',
+                        '//script[@src="/assets/site.js?v=20261213-1"]',
                         'defer',
                         $relativePath,
                     ),
@@ -502,7 +511,7 @@ final class PublicSiteSeoTest extends TestCase
         $this->assertIsString($readme);
         $this->assertIsString($roadmap);
         $this->assertStringNotContainsString('network access from artifacts is blocked by design', $homepage);
-        $this->assertStringContainsString('documented self-navigation and browser-dependent WebRTC residuals', $homepage);
+        $this->assertStringContainsString('HTML can navigate itself. WebRTC blocking depends on the browser.', $homepage);
         $this->assertStringContainsString('A sandboxed HTML artifact can still navigate itself', $readme);
         $this->assertStringContainsString('WebRTC blocking is browser-dependent', $readme);
         $this->assertStringContainsString('documented self-navigation and browser-dependent WebRTC residuals', $roadmap);
@@ -523,7 +532,7 @@ final class PublicSiteSeoTest extends TestCase
         $this->assertIsString($mcp);
         $workflow = file_get_contents(base_path('site/workflow/index.html'));
         $this->assertIsString($workflow);
-        $this->assertStringContainsString('Source diffs exist; a visual diff UI does not yet.', $workflow);
+        $this->assertStringContainsString('You can compare source code. Visual comparisons are unavailable.', $workflow);
         $this->assertStringContainsString('bypassable by obfuscation', $security);
         $this->assertStringContainsString('a clean scan is not proof that no secret was stored', $security);
         $this->assertStringContainsString('Write safeguards', $mcp);
@@ -642,7 +651,7 @@ final class PublicSiteSeoTest extends TestCase
         $this->assertStringContainsString('data-mcp-step="conflict"', $mcpPage);
         $this->assertStringContainsString('"type": "conflict"', $mcpPage);
         $this->assertStringContainsString('"retryable": true', $mcpPage);
-        $this->assertStringContainsString('/assets/site.js?v=20260723-1', $mcpPage);
+        $this->assertStringContainsString('/assets/site.js?v=20261213-1', $mcpPage);
 
         $this->assertStringContainsString('@keyframes mcp-compact-cycle', $css);
         $this->assertStringContainsString('@keyframes mcp-session-cycle', $css);
@@ -754,7 +763,7 @@ final class PublicSiteSeoTest extends TestCase
 
         $this->assertStringContainsString('href="/workflow/"', $homepage);
         $this->assertStringContainsString("browser's native PDF viewer on the existing cookieless artifact origin", $workflowDocumentation);
-        $this->assertStringContainsString('Launch capacity calculator', $workflowPage);
+        $this->assertStringContainsString('Sprint capacity planner', $workflowPage);
         $this->assertStringContainsString('MCP-compatible', $workflowPage);
         $this->assertStringContainsString('retention', $workflowPage);
         $this->assertStringContainsString('docs/ARTIFACT-LIFECYCLE.md', $workflowPage);
@@ -773,11 +782,17 @@ final class PublicSiteSeoTest extends TestCase
         $mcpPage = file_get_contents(base_path('site/mcp/index.html'));
 
         $this->assertIsString($mcpPage);
-        $this->assertStringContainsString('Twenty-one core tools cover discovery, governed reads, and versioned changes.', $mcpPage);
-        foreach (['create_xlsx', 'create_docx', 'replace_xlsx', 'replace_docx'] as $tool) {
+        $this->assertStringContainsString('Search, read, and update artifacts', $mcpPage);
+        foreach ([
+            'list_workspaces', 'list_taxonomy', 'search', 'read', 'search_passages', 'find_related', 'review_relation',
+            'create', 'create_tag', 'create_category', 'create_image', 'create_pdf', 'create_xlsx', 'create_docx',
+            'list_versions', 'organize', 'update', 'update_description', 'revert', 'archive_page', 'delete_page',
+            'replace_image', 'replace_pdf', 'replace_xlsx', 'replace_docx',
+            'create_external_share', 'list_external_shares', 'revoke_external_share',
+        ] as $tool) {
             $this->assertStringContainsString("<code>{$tool}</code>", $mcpPage);
         }
-        foreach (['mcp:upload', 'mcp:organize', 'mcp:share'] as $scope) {
+        foreach (['mcp:search', 'mcp:read', 'mcp:create', 'mcp:update', 'mcp:upload', 'mcp:organize', 'mcp:share', 'mcp:archive', 'mcp:delete'] as $scope) {
             $this->assertStringContainsString("<code>{$scope}</code>", $mcpPage);
         }
         $this->assertStringContainsString('canonical uppercase range capped at 1,000 cells', $mcpPage);
@@ -806,6 +821,8 @@ final class PublicSiteSeoTest extends TestCase
         $securityPage = file_get_contents(base_path('site/security/index.html'));
 
         $this->assertIsString($securityPage);
+        $this->assertStringContainsString('pinned version', $securityPage);
+        $this->assertStringNotContainsString('only the current version', $securityPage);
         $this->assertStringContainsString('Native documents are hostile parser input.', $securityPage);
         $this->assertStringContainsString('strict ZIP and OPC admission', $securityPage);
         $this->assertStringContainsString('independent PDFBox DOCX-preview profile', $securityPage);
