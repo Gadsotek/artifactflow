@@ -68,7 +68,7 @@ function update() {
   };
   const oldVersion = capture(
     verifier,
-    /^const EXPECTED_VERSION = '([^']+)';$/gmu,
+    /^const EXPECTED_VERSION = '(\d+\.\d+\.\d+)';$/gmu,
     'EXPECTED_VERSION',
   );
   const oldHash = capture(
@@ -151,6 +151,11 @@ function update() {
     'tests/Feature/Console/ConnectMcpNodeRuntimeGuardTest.php',
     'tests/Feature/Console/ConnectMcpLoopbackGuardTest.php',
   ];
+  // Match a complete version so a Node.js fixture such as 20.18.0 stays intact.
+  const previousBridgeVersion = new RegExp(
+    '(?<![\\d.])' + oldVersion.replaceAll('.', '\\.') + '(?![\\d.])',
+    'gu',
+  );
   // Validate all target contents before writing any file. An unfamiliar source
   // layout needs a deliberate edit, not a partially synchronized upgrade.
   const changes = paths.map((path) => {
@@ -165,7 +170,7 @@ function update() {
     return [
       path,
       source
-        .replaceAll(oldVersion, version)
+        .replaceAll(previousBridgeVersion, version)
         .replaceAll(oldHash, hash)
         .replaceAll(oldIntegrity, integrity),
     ];
