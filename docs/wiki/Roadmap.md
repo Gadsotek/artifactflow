@@ -1,15 +1,16 @@
 # Roadmap
 
-Version 1.0 establishes the focused artifact workflow below. Future direction
-is not a release promise; default-off capabilities retain their enablement gates.
+This page covers what is available in the stable 1.x series and what the project
+may explore next. See [releases](https://github.com/Gadsotek/artifactflow/releases)
+for the latest version and its changes.
 
 | Status | Scope |
 | --- | --- |
 | Available | Markdown/Mermaid, single-file HTML, normalized PNG/JPEG, search, versions, source diffs, scoped MCP |
 | Available | Page hierarchy, optional declared provenance, TOTP and recovery |
-| Released v0.0.7 | Narrow expiring and one-time external page links |
-| Released v0.0.9 | Three-level nested shared workspaces |
-| Implemented, default-off | Native-text PDF, typed XLSX, searchable DOCX through isolated processors |
+| Available | Three-level nested shared workspaces |
+| Available, off by default | Expiring and one-time external page links |
+| Available, off by default | Native-text PDF, typed XLSX, searchable DOCX through isolated processors |
 | Later candidates | PDF OCR, provenance entry/amendment, reference redaction/retention, provider attestations |
 
 DOCX also requires the PDF processor. Enabling document formats requires the

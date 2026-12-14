@@ -7,10 +7,13 @@ PDF, XLSX, and DOCX. PDF uses native text, XLSX uses a typed visible-cell manife
 and DOCX uses an independently validated PDF derivative. No OCR or formula
 recalculation. Document formats need isolated processors; DOCX also needs PDF.
 
-## Does it generate content or import my chats?
+## Can I start with one AI tool and continue with another?
 
-No. Paste, upload, or use an authorized MCP client. Keep using the AI tools you
-choose. ArtifactFlow requires no AI API key or model subscription itself.
+Yes. Create the work in your AI tool of choice, then paste or upload a supported
+file. An authorized MCP client can read supported content and save a new version.
+The page link, access settings, and version history stay in ArtifactFlow.
+The app requires no AI API key or model subscription. Chat history stays with
+the tool that created it. [See the workflow](https://artifactflow.app/workflow/).
 
 ## How do teams and AI share the work?
 
@@ -39,11 +42,12 @@ loads. One-time links allow exactly one successful explicit redemption, not one
 page view, with no time-based expiry. The established viewer session continues
 while authorization remains valid. The two modes cannot be combined.
 
-Both modes present the current version of one page, without workspace browsing,
-search, history, or editing, and support manual revocation. A bearer link does
-not authenticate its recipient. Revocation blocks future loads; it cannot retract
-delivered content. PDF/DOCX-PDF viewing is download-equivalent. Original Office
-files are never shared.
+Both modes present one page and support manual revocation. A link follows
+updates by default. An authorized MCP client can pin it to a retained version
+when creating the link. Viewers have access only to the shared page. A bearer
+link does not authenticate its recipient. Revocation blocks future loads.
+Delivered content can be kept by the recipient. PDF/DOCX-PDF viewing is
+download-equivalent. Original Office files are never shared.
 
 ## Can I run production with the bundled Compose file?
 
