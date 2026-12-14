@@ -88,6 +88,21 @@ test('an explicitly reviewed update synchronizes every pin and passes the indepe
   assert.equal(run().status, 0, 'Repeating the same reviewed update is harmless.');
 });
 
+test('preserves a Node.js fixture version that ends with the old bridge version', () => {
+  const { directory, run } = fixture();
+  const connector = readFileSync(join(directory, 'scripts/connect-mcp.sh'), 'utf8');
+  const [, previousVersion] = connector.match(/^MCP_REMOTE_VERSION="([^"]+)"$/mu);
+  const path = join(directory, 'tests/Feature/Console/ConnectMcpNodeRuntimeGuardTest.php');
+  const nodeVersion = `nodeVersion: '2${previousVersion}'`;
+  const source = readFileSync(path, 'utf8');
+  writeFileSync(path, source.replace(/nodeVersion: '[^']+'/, nodeVersion));
+  assert.ok(readFileSync(path, 'utf8').includes(nodeVersion));
+
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(readFileSync(path, 'utf8').includes(nodeVersion));
+});
+
 for (const [field, wrongValue] of [
   ['--reviewed-version', '9.8.7'],
   ['--reviewed-lock-sha256', '0'.repeat(64)],
