@@ -14,8 +14,11 @@ test.beforeEach(async ({ page }) => {
       '/assets/home.css': 'site/assets/home.css',
       '/assets/workflow.css': 'site/assets/workflow.css',
       '/assets/theme.js': 'site/assets/theme.js',
+      '/assets/site.js': 'site/assets/site.js',
     };
-    const file = files[pathname];
+    const file = /^\/assets\/[a-z0-9-]+\.(?:jpg|avif|svg)$/u.test(pathname)
+      ? `site${pathname}`
+      : files[pathname];
 
     if (file) {
       await route.fulfill({ path: path.resolve(file) });
@@ -125,11 +128,68 @@ for (const width of [1280, 390]) {
         }
       });
 
+      test('planner compares two revisions locally and opens the real screenshot', async ({ page }) => {
+        const external: string[] = [];
+        page.on('request', (request) => {
+          if (new URL(request.url()).origin !== 'http://public-site.test') {
+            external.push(request.url());
+          }
+        });
+        await page.goto('http://public-site.test/');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+          'A home for everything you build with AI.',
+        );
+        if (process.env.E2E_MARKETING_CAPTURE === 'automatic') {
+          await page.screenshot({
+            path: `storage/framework/testing/marketing-capture/home-${width}-${colorScheme}.png`,
+            caret: 'initial',
+          });
+        }
+        const result = page.locator('#capacity');
+        const teamLink = page.locator('.planner-head code');
+        await expect(teamLink).toBeVisible();
+        const originalUrl = await teamLink.innerText();
+        const leave = page.getByRole('slider', { name: /Planned leave/ });
+        const preview = page.locator('.preview-trigger[href="/assets/app-artifact-live.jpg"]');
+        const thumbnail = preview.getByRole('img');
+        await expect(thumbnail).toHaveJSProperty('complete', true);
+        await expect(thumbnail).not.toHaveJSProperty('naturalWidth', 0);
+        await expect(result).toHaveText('39');
+        await expect(leave).toHaveValue('4');
+        await leave.press('ArrowRight');
+        await expect(leave).toHaveValue('5');
+        await leave.press('End');
+        await expect(result).toHaveText('32');
+        await page.getByRole('radio', { name: /Claude/ }).check();
+        await expect(teamLink).toHaveText(originalUrl);
+        await expect(leave).toBeDisabled();
+        await expect(result).toHaveText('42');
+        await page.getByRole('radio', { name: /Claude/ }).press('ArrowRight');
+        await expect(teamLink).toHaveText(originalUrl);
+        await expect(leave).toBeEnabled();
+        await expect(leave).toHaveValue('15');
+        await expect(result).toHaveText('32');
+        await page.getByRole('slider', { name: /Engineers/ }).press('Home');
+        await page.getByRole('slider', { name: /Focus time/ }).press('Home');
+        await expect(result).toHaveText('2');
+        await preview.click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByRole('img')).toHaveJSProperty('naturalWidth', 1600);
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await page.getByText('Can I share outside my team?').click();
+        await expect(page.getByText(/exactly one successful redemption/)).toBeVisible();
+        expect(external).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await expect(page.locator('[style]')).toHaveCount(0);
+      });
+
       test('workflow remains readable without horizontal overflow', async ({ page }) => {
         await page.goto('http://public-site.test/workflow/');
         await expect(page.locator('.journey-steps > li')).toHaveCount(6);
         await expect(
-          page.getByRole('heading', { name: 'Launch capacity calculator', exact: true }),
+          page.getByRole('heading', { name: 'Sprint capacity planner', exact: true }),
         ).toBeVisible();
         const dimensions = await page.evaluate(() => ({
           content: document.documentElement.scrollWidth,
@@ -141,3 +201,17 @@ for (const width of [1280, 390]) {
     });
   }
 }
+
+test.describe('public website without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the sample and screenshot are still readable', async ({ page }) => {
+    await page.goto('http://public-site.test/');
+    await expect(page.locator('#capacity')).toHaveText('39');
+    await expect(page.getByRole('slider', { name: /Engineers/ })).toBeDisabled();
+    const start = page.locator('#top').getByRole('link', { name: 'Self-host ArtifactFlow' });
+    await expect(start).toHaveAttribute('href', '/self-hosting/#local');
+    await page.locator('.preview-trigger[href="/assets/app-artifact-live.jpg"]').click();
+    await expect(page).toHaveURL('http://public-site.test/assets/app-artifact-live.jpg');
+  });
+});

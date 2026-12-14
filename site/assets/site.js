@@ -1,3 +1,34 @@
+const planner = document.querySelector('.planner');
+
+if (planner) {
+  const engineers = planner.querySelector('#engineers');
+  const focus = planner.querySelector('#focus');
+  const leave = planner.querySelector('#leave');
+  const capacity = planner.querySelector('#capacity');
+  const bar = planner.querySelector('progress');
+
+  const calculate = () => {
+    const original = planner.querySelector('input[name="revision"]:checked').value === '1';
+    const total = engineers.valueAsNumber * 10;
+    const daysOff = original ? 0 : leave.valueAsNumber;
+    const days = Math.round(((total - daysOff) * focus.valueAsNumber) / 100);
+
+    leave.disabled = original;
+    planner.querySelector('label[for="engineers"] span').textContent = engineers.value;
+    planner.querySelector('label[for="focus"] span').textContent = `${focus.value}%`;
+    planner.querySelector('label[for="leave"] span').textContent = original
+      ? 'v2 only'
+      : `${daysOff} ${daysOff === 1 ? 'day' : 'days'}`;
+    capacity.textContent = String(days);
+    bar.max = total;
+    bar.value = days;
+  };
+
+  planner.addEventListener('input', calculate);
+  calculate();
+  planner.disabled = false;
+}
+
 const imagePreview = document.querySelector('#image-preview');
 const previewImage = imagePreview?.querySelector('.preview-image');
 const previewCaption = imagePreview?.querySelector('.preview-caption');

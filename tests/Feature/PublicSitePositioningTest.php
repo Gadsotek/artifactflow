@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 final class PublicSitePositioningTest extends TestCase
 {
-    public function test_public_positioning_leads_with_useful_work_and_access_without_git(): void
+    public function test_public_positioning_leads_with_the_library_and_provider_choice(): void
     {
         foreach (['README.md', 'site/index.html', 'site/llms.txt', 'site/README.md', 'package.json', 'composer.json'] as $path) {
             $copy = file_get_contents(base_path($path));
@@ -22,12 +22,24 @@ final class PublicSitePositioningTest extends TestCase
         }
 
         $xpath = $this->page('site/index.html');
-        $this->assertSame('Keep AI-generated work useful beyond the chat.', $xpath->evaluate('normalize-space(//h1)'));
-        $hero = $xpath->evaluate('string(//section[@id="top"])');
+        $this->assertSame('A home for everything you build with AI.', $xpath->evaluate('normalize-space(//h1)'));
+        $intro = $xpath->evaluate('normalize-space(//div[@class="hero-copy"])');
+        $this->assertIsString($intro);
+        $this->assertStringContainsString('switch AI providers', $intro);
+        $this->assertStringContainsString('version history', $intro);
+        $this->assertStringNotContainsString('Claude', $intro);
+        $this->assertStringNotContainsString('Codex', $intro);
+        $hero = $xpath->evaluate('normalize-space(//section[@id="top"])');
         $this->assertIsString($hero);
-        foreach (['shared workspace', 'reports, calculators, dashboards', 'without Git', 'Self-host ArtifactFlow', 'View on GitHub'] as $required) {
+        foreach (['Open source', 'self-hosted', 'library', 'tools and documents', 'HTML', 'Codex', 'same link', 'Self-host ArtifactFlow', 'How it works'] as $required) {
             $this->assertStringContainsString($required, $hero);
         }
+        $this->assertSame('/self-hosting/#local', $xpath->evaluate('string(//section[@id="top"]//a[1]/@href)'));
+        $exampleUrl = $xpath->evaluate('normalize-space(//div[@class="planner-head"]//code[not(ancestor::a)])');
+        $this->assertIsString($exampleUrl);
+        $this->assertMatchesRegularExpression('~^https://team\.example/pages/[0-7][0-9a-hjkmnp-tv-z]{25}$~', $exampleUrl);
+        $this->assertSame('/assets/app-artifact-live.jpg', $xpath->evaluate('string(//img[@fetchpriority="high"]/@src)'));
+        $this->assertSame('https://github.com/Gadsotek/artifactflow', $xpath->evaluate('string(//header//a[contains(., "GitHub")]/@href)'));
         $this->assertStringNotContainsString('Built first for executable HTML', $hero);
     }
 
@@ -36,15 +48,15 @@ final class PublicSitePositioningTest extends TestCase
         $xpath = $this->page('site/index.html');
         $main = $xpath->evaluate('string(//main)');
         $this->assertIsString($main);
-        $this->assertLessThan(850, str_word_count($main));
-        foreach (['product managers', 'business analysts', 'MCP-compatible', 'no automatic chat import', 'retention', 'default-off PDF, XLSX, and DOCX', 'not independently audited'] as $required) {
+        $this->assertLessThan(480, str_word_count($main));
+        foreach (['Claude', 'Codex', 'shared workspace', 'without Git', 'AI subscription', 'MCP-compatible', 'no automatic chat import', 'retention', 'default-off PDF, XLSX, and DOCX', 'not independently audited'] as $required) {
             $this->assertStringContainsString($required, $main);
         }
 
         $html = file_get_contents(base_path('site/index.html'));
         $this->assertIsString($html);
         $previous = -1;
-        foreach (['product', 'sharing', 'agents', 'gallery', 'self-host', 'safety'] as $id) {
+        foreach (['top', 'product', 'agents', 'gallery', 'sharing', 'safety', 'self-host'] as $id) {
             $position = strpos($html, sprintf('id="%s"', $id));
             $this->assertIsInt($position);
             $this->assertGreaterThan($previous, $position);
@@ -81,7 +93,13 @@ final class PublicSitePositioningTest extends TestCase
     {
         $readme = file_get_contents(base_path('README.md'));
         $this->assertIsString($readme);
-        $this->assertLessThan(1100, str_word_count($readme));
+        $this->assertLessThan(850, str_word_count($readme));
+        $intro = strstr($readme, '## Try it locally', true);
+        $this->assertIsString($intro);
+        $this->assertLessThan(160, str_word_count($intro));
+        foreach (['A home for everything you build with AI.', 'open-source', 'across AI providers', 'Claude', 'Codex', 'single-file HTML', 'site/assets/app-artifact-live.jpg'] as $required) {
+            $this->assertStringContainsString($required, $intro);
+        }
         $this->assertStringNotContainsString('—', $readme);
         foreach (['make up', 'make shell', 'artifactflow:install', 'make doctor', 'two separate HTTPS origins', 'default-off', 'AGPL', 'docs/OPERATIONS.md', 'CONTRIBUTING.md'] as $required) {
             $this->assertStringContainsString($required, $readme);
@@ -105,6 +123,9 @@ final class PublicSitePositioningTest extends TestCase
         $copy = $xpath->evaluate('string(//main)');
         $this->assertIsString($copy);
         $this->assertStringContainsString('partial', $copy);
+        $this->assertStringNotContainsString('MCP cannot list or revoke shares', $copy);
+        $this->assertStringContainsString('version_uid', $copy);
+        $this->assertStringNotContainsString('cannot manage page access, archive, hard-delete', $copy);
         $this->assertStringNotContainsString('An AI claim requires a provider and exact provider-defined model ID.', $copy);
     }
 
@@ -124,6 +145,10 @@ final class PublicSitePositioningTest extends TestCase
         $this->assertLessThan(450, str_word_count($copy));
         $this->assertStringContainsString('Illustrative workflow', $copy);
         $this->assertStringContainsString('no automatic chat import', $copy);
+        $this->assertStringContainsString('Claude', $copy);
+        $this->assertStringContainsString('Codex', $copy);
+        $this->assertStringContainsString('planned leave', $copy);
+        $this->assertStringContainsString('pinned', $copy);
     }
 
     private function page(string $path, bool $relative = true): DOMXPath

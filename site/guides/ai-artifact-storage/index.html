@@ -11,13 +11,13 @@
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://artifactflow.app/guides/ai-artifact-storage/">
 <meta property="og:site_name" content="ArtifactFlow">
-<meta property="og:image" content="https://artifactflow.app/assets/artifactflow-social.png">
-<meta property="og:image:alt" content="ArtifactFlow dark-mode dashboard beside the words Versioned artifact vault">
+<meta property="og:image" content="https://artifactflow.app/assets/artifactflow-social.png?v=20261213-2">
+<meta property="og:image:alt" content="A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="AI Artifact Storage: Chat, Git, Hosting, or Vault? | ArtifactFlow">
 <meta name="twitter:description" content="The strengths and limits of chat, shared files, Git, static hosting, and a managed artifact vault.">
-<meta name="twitter:image" content="https://artifactflow.app/assets/artifactflow-social.png">
-<meta name="twitter:image:alt" content="ArtifactFlow dark-mode dashboard beside the words Versioned artifact vault">
+<meta name="twitter:image" content="https://artifactflow.app/assets/artifactflow-social.png?v=20261213-2">
+<meta name="twitter:image:alt" content="A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.">
 <meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)" data-theme-color="light">
 <meta name="theme-color" content="#0d0f13" media="(prefers-color-scheme: dark)" data-theme-color="dark">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -57,9 +57,9 @@
     <div class="shell">
       <p class="eyebrow">Guide · Choosing a durable home</p>
       <h1>Where should AI-generated artifacts live?</h1>
-      <p class="lede">Keep working context in AI chat, production software in Git, public delivery on a hosting platform, and deliberate reusable outputs in a managed artifact vault when they need stable identity, versions, search, ownership, permissions, and audit without becoming another software project.</p>
+      <p class="lede">A draft, a shared calculator and a production app can all start as one file. Where you keep it depends on who will use it and how often it changes.</p>
       <div class="detail-actions">
-        <a class="button button-primary" href="/guides/ai-artifact-vault/">Define the artifact-vault layer →</a>
+        <a class="button button-primary" href="/guides/ai-artifact-vault/">What is an artifact vault? →</a>
         <a class="button" href="/self-hosting/">Evaluate ArtifactFlow locally →</a>
       </div>
     </div>
@@ -70,13 +70,13 @@
       <div class="article-content">
         <section id="decision">
           <p class="kicker">The deciding question</p>
-          <h2>What job must the storage surface do after generation?</h2>
-          <p>The same HTML dashboard can be temporary chat output, an attachment in a shared folder, the first file in a maintained application, a public web page, or a governed internal artifact. The format alone does not select the right home. Purpose, audience, expected lifetime, change process, and trust boundary do.</p>
+          <h2>Who needs the next version?</h2>
+          <p>Imagine a pricing calculator. You might use it once to check a quote. Sales might use it every week. Engineering might connect it to live prices. Each team needs a different way to manage the same calculation.</p>
         </section>
 
         <section id="chat">
           <p class="kicker">AI chat</p>
-          <h2>Best for generation context and short-lived iteration.</h2>
+          <h2>Work through a draft.</h2>
           <div class="split-cards">
             <article class="split-card">
               <h3>Strengths</h3>
@@ -84,22 +84,22 @@
             </article>
             <article class="split-card">
               <h3>Limits</h3>
-              <p>The durable result is tied to one thread and provider. Ownership, authoritative version, access, taxonomy, and team-wide retrieval are usually unclear.</p>
+              <p>Can colleagues open the result and work on it with a different AI client? Can they get the original source?</p>
             </article>
           </div>
-          <p>Keep the conversation when the conversation itself matters. Preserve the selected output elsewhere when people will rely on it after the thread fades.</p>
+          <p>Before you switch providers, save a copy of the file and check which features rely on the original service.</p>
         </section>
 
         <section id="shared-files">
           <p class="kicker">Downloads and shared drives</p>
-          <h2>Best for familiar file exchange and broad document compatibility.</h2>
+          <h2>Share a file in a familiar format.</h2>
           <p>A shared drive handles ordinary files well and may provide folder permissions, comments, and office-document collaboration. It is often the simplest place for a binary that people already know how to open.</p>
-          <p>Generated tools can accumulate as ambiguous copies such as <code>final-v3-really-final.html</code>. Executable preview isolation, content-aware search, artifact identity, machine-safe writes, and a consistent audit model are not automatically present.</p>
+          <p>If you have several copies of <code>pricing-final.html</code>, decide which one sales should use. Check how your drive handles interactive HTML before asking people to open it.</p>
         </section>
 
         <section id="git">
           <p class="kicker">Git repository</p>
-          <h2>Use a development workflow for source collaboration.</h2>
+          <h2>Review changes to source code.</h2>
           <div class="split-cards">
             <article class="split-card">
               <h3>Strengths</h3>
@@ -110,21 +110,20 @@
               <p>Consider who will use the result. A PM or analyst may want colleagues to open a finished calculator without learning repository tooling or assembling a publishing workflow.</p>
             </article>
           </div>
-          <p>Git and ArtifactFlow can complement each other: maintain source through Git and deliberately save a usable output in the shared workspace. ArtifactFlow does not automatically synchronize repositories or replace branching and merging.</p>
+          <p>You can keep source in Git and save a self-contained release in ArtifactFlow for your colleagues. There is no automatic repository sync.</p>
         </section>
 
         <section id="hosting">
           <p class="kicker">Static hosting</p>
-          <h2>Publish a site through a hosting workflow.</h2>
-          <p>GitHub Pages provides publication capabilities. Hosting platforms and complementary services can also provide authentication, private hosting, and controlled sharing. These are valid choices when that assembled workflow suits your team.</p>
-          <p>Evaluate the complete path from source to a usable result: who publishes it, how colleagues discover it, how access is granted or revoked, and who maintains the services. Executable HTML also needs an explicit isolation boundary away from authenticated application sessions.</p>
+          <h2>Publish a website.</h2>
+          <p>If the calculator belongs on your public pricing page, use your normal hosting and deployment process. For internal sites, check who can publish updates and how you can revoke access.</p>
         </section>
 
         <section id="vault">
           <p class="kicker">Managed artifact vault</p>
-          <h2>Use one workspace for finished artifacts and controlled access.</h2>
-          <p>ArtifactFlow brings usable previews, organization and discovery, artifact-level permissions, controlled sharing, retained versions, and authorized MCP access together. Product managers, business analysts, and technical and nontechnical colleagues can use the results without Git or development tools. The individual capabilities are not unique; their integration is the value.</p>
-          <p>It is open-source and self-hosted, with documented isolation boundaries. An operator must manage deployment, maintenance, backups, and security configuration. Supported formats are Markdown, Mermaid, single-file HTML, normalized images, and default-off PDF, XLSX, and DOCX.</p>
+          <h2>Keep tools and reference material together.</h2>
+          <p>Save the calculator alongside a Markdown pricing guide in ArtifactFlow. Sales can find both in the browser. When prices change, an editor or authorized AI client can update the calculator while everyone keeps the same link.</p>
+          <p>ArtifactFlow is open source and self-hosted. You manage deployment, backups, updates and access. Use self-contained HTML for interactive tools. A pricing app that queries a live database needs its own backend.</p>
           <div class="callout">
             <strong>Expiring and one-time page links</strong>
             <p>External sharing is disabled by default and requires administrator enablement plus page authority. Expiring links permit multiple sessions until expiry. One-time links permit exactly one successful redemption, with no time-based expiry; the established session continues while authorized. Both are manually revocable and cannot be combined. A bearer link does not authenticate the recipient, and revocation cannot retract delivered content. <a href="/security/#external-sharing">Read the sharing boundaries.</a></p>
@@ -133,17 +132,17 @@
 
         <section id="rules">
           <p class="kicker">Practical routing rules</p>
-          <h2>Choose the smallest system that honestly matches the artifact's job.</h2>
+          <h2>Choose based on use.</h2>
           <ul class="detail-list">
             <li><strong>Keep it in AI chat</strong>when it is still disposable working material or its conversational context is the important record.</li>
-            <li><strong>Use a shared file surface</strong>when ordinary document collaboration and compatibility matter more than executable preview or artifact-specific governance.</li>
+            <li><strong>Use a shared drive</strong>for editing files in the applications your team already uses.</li>
             <li><strong>Use Git</strong>when source review, branching, merging, and repository tooling fit your contributors, with publication and access services as needed.</li>
             <li><strong>Use static hosting</strong>when delivering a site is the main job and your chosen hosting and access services meet the audience's needs.</li>
-            <li><strong>Use an artifact workspace</strong>when people need to find, use, revise, and controllably share finished outputs through one application, with optional authorized AI access.</li>
+            <li><strong>Use an artifact workspace</strong>when your team needs a searchable library of tools and documents that people and approved AI clients can update.</li>
           </ul>
           <div class="page-links">
             <a class="page-link" href="/guides/ai-artifact-vault/"><strong>What is an AI artifact vault?</strong><span>The category definition, essential properties, and current ArtifactFlow scope.</span></a>
-            <a class="page-link" href="/workflow/"><strong>Artifact identity and versions</strong><span>How one stable record accumulates retained immutable content revisions.</span></a>
+            <a class="page-link" href="/workflow/"><strong>Artifact identity and versions</strong><span>Update a sprint planner without changing the team link.</span></a>
             <a class="page-link" href="/guides/safe-ai-generated-html/"><strong>Safe generated HTML</strong><span>What a preview boundary must do when the retained artifact is executable.</span></a>
             <a class="page-link" href="/mcp/"><strong>MCP for approved agents</strong><span>Scoped search, reads, creates, updates, descriptions, and reverts through the same rules.</span></a>
           </div>
@@ -165,10 +164,10 @@
 </main>
 
 <footer class="site-footer"><div class="shell"><div class="footer-grid">
-  <div><div class="footer-brand"><img class="footer-brand-mark" src="/assets/artifactflow-mark-light.svg" alt="" aria-hidden="true" width="512" height="512"><span>Artifact<span class="brand-flow">Flow</span></span></div><p class="footer-summary">The open-source, self-hosted workspace for AI-generated artifacts.</p></div>
+  <div><div class="footer-brand"><img class="footer-brand-mark" src="/assets/artifactflow-mark-light.svg" alt="" aria-hidden="true" width="512" height="512"><span>Artifact<span class="brand-flow">Flow</span></span></div><p class="footer-summary">A self-hosted library for AI-generated tools and documents.</p></div>
   <div class="footer-column"><strong>Product</strong><a href="/#product">Overview</a><a href="/workflow/">How it works</a><a href="/mcp/">MCP</a><a href="/security/">Security</a><a href="/self-hosting/">Self-hosting</a></div>
   <div class="footer-column"><strong>Explore</strong><a href="/guides/ai-artifact-vault/">What is an artifact vault?</a><a href="/guides/ai-artifact-storage/">Where should AI work live?</a><a href="/guides/safe-ai-generated-html/">Running generated HTML</a><a href="/roadmap/">Roadmap</a><a href="/engineering-harness/">Engineering harness</a><a href="/llms.txt">For AI readers</a></div>
   <div class="footer-column"><strong>Open source</strong><a href="https://github.com/Gadsotek/artifactflow">GitHub ↗</a><a href="https://github.com/Gadsotek/artifactflow/blob/main/THREAT-MODEL.md">Threat model</a><a href="https://github.com/Gadsotek/artifactflow/blob/main/SECURITY.md">Security policy</a><span>AGPL-3.0-or-later</span><a href="https://github.com/Gadsotek/artifactflow/blob/main/COMMERCIAL.md">Commercial licensing</a><a href="mailto:gadsotek@gmail.com">Contact</a></div>
-  </div><div class="footer-end"><span>© 2026 Gadsotek</span><span>Preserves the output, not the conversation.</span></div></div></footer>
+  </div><div class="footer-end"><span>© 2026 Gadsotek</span></div></div></footer>
 </body>
 </html>
