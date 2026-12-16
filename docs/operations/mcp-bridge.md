@@ -3,7 +3,7 @@
 [MCP setup](mcp.md)
 
 Claude's supported Desktop JSON path cannot supply ArtifactFlow's static
-bearer token directly. The connector therefore uses `mcp-remote@0.18.1` for
+bearer token directly. The connector therefore uses `mcp-remote@0.18.3` for
 all supported local clients, including Codex releases that need the stdio bridge.
 
 The [Claude Desktop extension](mcp-desktop.md) packages the same reviewed lock
@@ -103,6 +103,27 @@ when releasing the extension, including its sensitive token setting and the
 built-in runtime. Update the extension version when its distributed contents
 change, including a reviewed bridge upgrade. The bundle does not install
 updates itself. Preserve the original bridge smoke and all existing gates.
+
+## Reviewed version 0.18.3
+
+The review covers upstream commit `fba89ef0d73f752017abbe1c089633386ad85d61`.
+The proxy watches piped standard input during startup and exits when the MCP
+host disconnects. It passes any buffered input to the stdio transport once
+the connection starts. The published executable delta matches this change,
+the version string, and the generated chunk references.
+[Upstream diff](https://github.com/punkpeye/mcp-remote/compare/v0.18.1...v0.18.3)
+
+The lock updates Express to 4.22.3 and refreshes `accepts`, `encodeurl`,
+`negotiator`, `object-inspect`, and `on-finished`. The `proxy-addr` entry
+changes only its funding metadata. All affected tarballs match the integrity
+values in the lock. The package set, `qs` and Undici overrides, and Node.js
+floor stay the same. The Desktop extension advances to 1.0.16 for the
+updated bundle.
+
+The published bridge tarball's independently checked SHA-512 is
+`sha512-N1aGFmztrNtPHbjXvfSSYk5yZjwkNYX2fedKw+4mVIXkSb+Nz1flzxf2zzDQWu0cCjN4xX8/UrZFcpM/cADXRQ==`.
+The reviewed lock SHA-256 is
+`8a26db39f71c6b1baa48f0ac36cf16cfb8a78864dd1e37830c723a85fca4572f`.
 
 ## Reviewed version 0.18.1
 

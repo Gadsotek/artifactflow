@@ -1,5 +1,5 @@
-# Match the app's PHP 8.5.12 base and patched Go 1.27.4 toolchain.
-FROM golang:1.27.4-alpine3.24@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS go-toolchain
+# Match the app's PHP 8.5.12 base and patched Go 1.27.5 toolchain.
+FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS go-toolchain
 
 FROM dunglas/frankenphp:builder-php8.5-alpine@sha256:3b672209c1201d4c980d4aa76b962171fdb063b47e0108c50d61331488d23d5f AS frankenphp-security-builder
 
@@ -13,8 +13,8 @@ ENV GOROOT=/opt/go \
 WORKDIR /go/src/app/caddy
 
 # FrankenPHP 1.13.2 requires Go 1.27. Apply the same reviewed go-jose migration
-# as the app while retaining its other fixed modules and Go 1.27.4 compiler.
-RUN go version | grep -E '^go version go1\.27\.4[[:space:]]' \
+# as the app while retaining its other fixed modules and Go 1.27.5 compiler.
+RUN go version | grep -E '^go version go1\.27\.5[[:space:]]' \
     && sh /opt/artifactflow-frankenphp-security/prepare.sh
 
 WORKDIR /go/src/app/caddy/frankenphp
@@ -23,15 +23,15 @@ RUN GOBIN=/usr/local/bin ../../go.sh install \
         -ldflags "-w -s -extldflags '-Wl,-z,stack-size=0x80000' -X 'github.com/caddyserver/caddy/v2.CustomVersion=FrankenPHP v1.13.2 PHP $PHP_VERSION Caddy' -X 'github.com/caddyserver/caddy/v2.CustomBinaryName=frankenphp' -X 'github.com/caddyserver/caddy/v2/modules/caddyhttp.ServerHeader=FrankenPHP Caddy'" \
         -buildvcs=true \
     && go version -m /usr/local/bin/frankenphp \
-        | grep -E '^/usr/local/bin/frankenphp: go1\.27\.4$' \
+        | grep -E '^/usr/local/bin/frankenphp: go1\.27\.5$' \
     && go version -m /usr/local/bin/frankenphp \
         | grep -E 'google\.golang\.org/grpc[[:space:]]+v1\.84\.0' \
     && go version -m /usr/local/bin/frankenphp \
         | grep -E 'github\.com/getkin/kin-openapi[[:space:]]+v0\.151\.0' \
     && go version -m /usr/local/bin/frankenphp \
-        | grep -E 'golang\.org/x/crypto[[:space:]]+v0\.59\.0' \
+        | grep -E 'golang\.org/x/crypto[[:space:]]+v0\.60\.0' \
     && go version -m /usr/local/bin/frankenphp \
-        | grep -E 'golang\.org/x/net[[:space:]]+v0\.62\.0' \
+        | grep -E 'golang\.org/x/net[[:space:]]+v0\.64\.0' \
     && sh /opt/artifactflow-frankenphp-security/verify.sh /usr/local/bin/frankenphp
 
 FROM dunglas/frankenphp:1-php8.5-alpine@sha256:f4947926b4c5070176be7c72b03939e045f7ae9d249a3219cf9708bd5e6d0ff2
