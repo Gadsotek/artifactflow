@@ -1,7 +1,7 @@
 # FrankenPHP JOSE dependency migration
 
 The app and DOCX images rebuild their pinned FrankenPHP 1.13.2 sources with
-Go 1.27.4. This directory contains a temporary, build-only source migration for
+Go 1.27.5. This directory contains a temporary, build-only source migration for
 the Smallstep dependencies that still import unpatched go-jose/v3.0.5.
 CVE-2026-116587 / GHSA-mgcc-cww5-fp2q affects RSA JWK parsing; upstream lists
 no fixed v3 release. The resulting executable must use the official
@@ -34,7 +34,7 @@ dedicated build context.
   library's changed public API.
   Its SSH proof-of-possession test helper also supplies an explicit principal
   for fixtures testing JWT claims and certificate validity. This keeps those
-  fixtures valid under x/crypto 0.59.0 without changing Smallstep production
+  fixtures valid under x/crypto 0.60.0 without changing Smallstep production
   code or relaxing x/crypto's rejection of missing or empty principals.
 - `cli-utils.patch` updates the Smallstep cli-utils 0.12.2 token builder's
   serialization call to the v4 API.
@@ -46,9 +46,10 @@ retained at `/usr/local/share/licenses/artifactflow-frankenphp` in both images.
 These are modified Apache-2.0 Smallstep sources; the upstream licenses remain
 authoritative. Module versions are not changed to conceal scanner findings.
 
-Go 1.27.4 includes the HTTP/1 `MaxBytesReader` concurrency fix
-[CVE-2026-97054](https://pkg.go.dev/vuln/GO-2026-6859).
-Both binaries select `golang.org/x/crypto` 0.59.0, which no longer includes
+Both binaries use [Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5)
+and [`golang.org/x/net` 0.64.0](https://pkg.go.dev/golang.org/x/net@v0.64.0)
+for the December security fixes. The networking module requires
+`golang.org/x/crypto` 0.60.0, which no longer includes
 the unmaintained OpenPGP package flagged by
 [GO-2026-5932](https://pkg.go.dev/vuln/GO-2026-5932); the compiled-package check
 also rejects that old import path.

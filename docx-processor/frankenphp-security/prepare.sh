@@ -45,8 +45,8 @@ go mod edit -replace=go.step.sm/crypto=/opt/artifactflow-frankenphp-sources/cryp
 go mod edit -replace=github.com/smallstep/certificates=/opt/artifactflow-frankenphp-sources/certificates
 go mod edit -replace=github.com/smallstep/cli-utils=/opt/artifactflow-frankenphp-sources/cli-utils
 go mod edit -require=github.com/go-jose/go-jose/v4@v4.1.6
-go mod edit -require=golang.org/x/crypto@v0.59.0
-go mod edit -require=golang.org/x/net@v0.62.0
+go mod edit -require=golang.org/x/crypto@v0.60.0
+go mod edit -require=golang.org/x/net@v0.64.0
 go mod tidy
 go mod download all
 

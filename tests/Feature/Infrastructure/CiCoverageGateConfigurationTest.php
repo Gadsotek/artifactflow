@@ -349,8 +349,8 @@ final class CiCoverageGateConfigurationTest extends TestCase
     {
         $dockerfile = $this->readProjectFile('Dockerfile');
         $prepare = $this->readProjectFile('docx-processor/frankenphp-security/prepare.sh');
-        $this->assertStringContainsString('go mod edit -require=golang.org/x/net@v0.62.0', $prepare);
-        $this->assertStringContainsString('go mod edit -require=golang.org/x/crypto@v0.59.0', $prepare);
+        $this->assertStringContainsString('go mod edit -require=golang.org/x/net@v0.64.0', $prepare);
+        $this->assertStringContainsString('go mod edit -require=golang.org/x/crypto@v0.60.0', $prepare);
 
         $this->assertStringContainsString(
             'COPY docx-processor/frankenphp-security /opt/artifactflow-frankenphp-security',
@@ -373,11 +373,11 @@ final class CiCoverageGateConfigurationTest extends TestCase
             $dockerfile,
         );
         $this->assertStringContainsString(
-            "go version | grep -E '^go version go1\\.27\\.4[[:space:]]'",
+            "go version | grep -E '^go version go1\\.27\\.5[[:space:]]'",
             $dockerfile,
         );
         $this->assertMatchesRegularExpression(
-            '/FROM golang:1\\.27\\.4-alpine3\\.24@sha256:[a-f0-9]{64} AS go-toolchain/',
+            '/FROM golang:1\\.27\\.5-alpine3\\.24@sha256:[a-f0-9]{64} AS go-toolchain/',
             $dockerfile,
         );
         $this->assertStringContainsString('COPY --from=go-toolchain /usr/local/go /opt/go', $dockerfile);
@@ -385,16 +385,16 @@ final class CiCoverageGateConfigurationTest extends TestCase
         $this->assertStringContainsString('GOTOOLCHAIN=local', $dockerfile);
         $this->assertStringContainsString('PATH="/opt/go/bin:${PATH}"', $dockerfile);
         $this->assertStringContainsString(
-            "grep -E '^/usr/local/bin/frankenphp: go1\\.27\\.4$'",
+            "grep -E '^/usr/local/bin/frankenphp: go1\\.27\\.5$'",
             $dockerfile,
         );
         $this->assertStringNotContainsString('go get ', $dockerfile);
         $this->assertStringContainsString(
-            "grep -E 'golang\\.org/x/net[[:space:]]+v0\\.62\\.0'",
+            "grep -E 'golang\\.org/x/net[[:space:]]+v0\\.64\\.0'",
             $dockerfile,
         );
         $this->assertStringContainsString(
-            "grep -E 'golang\\.org/x/crypto[[:space:]]+v0\\.59\\.0'",
+            "grep -E 'golang\\.org/x/crypto[[:space:]]+v0\\.60\\.0'",
             $dockerfile,
         );
         $this->assertStringContainsString(
