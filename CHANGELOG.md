@@ -4,6 +4,51 @@ All notable changes to ArtifactFlow will be documented here.
 
 Review each release's upgrade notes before updating an installation.
 
+## v1.1.2 — 2026-12-18
+
+This security maintenance release refreshes the container runtimes and locked
+dependencies, and updates the reviewed MCP bridge.
+
+### Security and maintenance
+
+- Upgrade the application, image parser, PDF processor, and DOCX processor to
+  PHP 8.6.1. The application and DOCX images use digest-pinned FrankenPHP 1.14.2
+  and verify its Go dependencies and loopback TLS during the build. Refresh
+  Alpine packages across the affected images, including BusyBox and SQLite.
+  [#320](https://github.com/Gadsotek/artifactflow/pull/320)
+- Update Guzzle to 8.8.1 and refresh the Symfony dependencies flagged by the
+  dependency audit.
+  [Guzzle advisory](https://github.com/guzzle/guzzle/security/advisories/GHSA-jxpx-53gf-mvvw) ·
+  [#318](https://github.com/Gadsotek/artifactflow/pull/318) ·
+  [#315](https://github.com/Gadsotek/artifactflow/pull/315)
+
+### Changed
+
+- Update the reviewed bridge to `mcp-remote` 0.18.3 and the separately
+  distributed Claude Desktop extension to 1.0.16. The bridge handles cookies
+  by name and path and exits when the host disconnects during startup.
+  [Bridge review](docs/operations/mcp-bridge.md#reviewed-version-0183)
+- Update Laravel MCP to 1.4.0, Laravel Reverb to 1.15.0, and the Resend PHP
+  client to 1.21.0. Refresh the PHP test tools and frontend build dependencies.
+  [#310](https://github.com/Gadsotek/artifactflow/pull/310) ·
+  [#307](https://github.com/Gadsotek/artifactflow/pull/307) ·
+  [#316](https://github.com/Gadsotek/artifactflow/pull/316)
+- Refresh the project website, README, and GitHub wiki content.
+  [#311](https://github.com/Gadsotek/artifactflow/pull/311) ·
+  [#312](https://github.com/Gadsotek/artifactflow/pull/312)
+
+### Upgrade from v1.1.1
+
+- Back up the database and private artifact storage. Update the application,
+  artifact host, worker, scheduler, and each enabled processor together using
+  the verified release digests. Source-based deployments should rebuild the
+  runtime images and frontend assets, including the dedicated image parser
+  wherever it is used. This release adds no migrations or configuration changes.
+  [Production operations guide](docs/operations/production.md)
+- Re-run `./scripts/connect-mcp.sh` to select the updated bridge. If you
+  distribute the Claude Desktop extension, build version 1.0.16 for users to
+  install separately. [Claude Desktop setup](docs/operations/mcp-desktop.md)
+
 ## v1.1.1 — 2026-12-11
 
 This security maintenance release updates Laravel from 13.45.0 to 13.46.0,
