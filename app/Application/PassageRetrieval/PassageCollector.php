@@ -21,7 +21,7 @@ final class PassageCollector
     private int $steps = 0;
     private bool $limited = false;
     private bool $stopped = false;
-    private ?int $deadline = null;
+    private int|float|null $deadline = null;
 
     public function markLimited(): void
     {

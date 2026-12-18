@@ -67,14 +67,14 @@ final class CiCoverageGateConfigurationTest extends TestCase
         $workflow = $this->readProjectFile('.github/workflows/ci.yml');
 
         $this->assertStringContainsString('ARG INSTALL_PCOV=0', $dockerfile);
-        $this->assertStringContainsString('pecl install pcov', $dockerfile);
+        $this->assertStringContainsString('sh /tmp/php-config/install-dev-extension.sh pcov', $dockerfile);
         $this->assertStringContainsString('95-pcov.ini', $dockerfile);
         $this->assertStringContainsString('INSTALL_PCOV: ${INSTALL_PCOV:-1}', $compose);
         $this->assertStringContainsString('INSTALL_PCOV=1', $workflow);
         $this->assertStringContainsString('php -m | grep -qi pcov', $workflow);
         $this->assertStringContainsString('! php -m | grep -qi pcov', $workflow);
 
-        $productionStage = $this->afterNeedle($dockerfile, 'FROM dunglas/frankenphp:1-php8.5-alpine@sha256:');
+        $productionStage = $this->afterNeedle($dockerfile, 'FROM frankenphp-base AS production');
         $this->assertStringNotContainsString('pcov', strtolower($productionStage));
 
         $this->assertStringContainsString('pcov.enabled=1', $pcovIni);
@@ -262,22 +262,22 @@ final class CiCoverageGateConfigurationTest extends TestCase
         $release = $this->readProjectFile('.github/workflows/release.yml');
         $this->assertStringContainsString('trivy_image="$(cat docker/trivy-image.txt)"', $release);
         $this->assertSame(4, substr_count($release, '"$trivy_image"'));
-        $this->assertStringContainsString('FROM php:8.5.12-cli-trixie@sha256:', $dockerfile);
+        $this->assertStringContainsString('FROM php:8.6.1-cli-trixie@sha256:f147b01a2bd734fd4e08e17dc2d94af736910522e9e6f7a7e36b404bbfc8859a', $dockerfile);
         $this->assertStringContainsString(
-            'FROM php:8.5.12-cli-alpine3.24@sha256:eef5baa8671b37f2909d4b2f1849ea663df6ff4fe8936f102208ce54f1e32e01 AS image-parser',
+            'FROM php:8.6.1-cli-alpine3.24@sha256:0c19c9d866d8e69bb4c5190bf48bea651487fba8bb0366d0b493a7e338e532f9 AS image-parser',
             $dockerfile,
         );
         $this->assertSame(
             2,
-            substr_count($pdfDockerfile, 'FROM php:8.5.12-cli-alpine3.24@sha256:eef5baa8671b37f2909d4b2f1849ea663df6ff4fe8936f102208ce54f1e32e01 AS '),
+            substr_count($pdfDockerfile, 'FROM php:8.6.1-cli-alpine3.24@sha256:0c19c9d866d8e69bb4c5190bf48bea651487fba8bb0366d0b493a7e338e532f9 AS '),
             'Both PDF builder and runtime stages must use the patched PHP base.',
         );
         $this->assertStringContainsString('FROM node:26-alpine@sha256:', $dockerfile);
         $this->assertStringContainsString(
-            'FROM dunglas/frankenphp:1-php8.5-alpine@sha256:f4947926b4c5070176be7c72b03939e045f7ae9d249a3219cf9708bd5e6d0ff2 AS production',
+            'FROM dunglas/frankenphp:1.14.2-php8.6-alpine@sha256:8be76794609355e3f36a7774f602c4d5098d8e0a21da5c10c02bcd3987ba334d AS frankenphp-base',
             $dockerfile,
         );
-        $this->assertStringContainsString('COPY --from=composer:2.9@sha256:', $dockerfile);
+        $this->assertStringContainsString('COPY --from=composer:2.11.4@sha256:', $dockerfile);
         $this->assertStringNotContainsString('apk upgrade --no-cache', $dockerfile);
         $this->assertStringContainsString('"libpq>=18.5-r0"', $dockerfile);
         $this->assertStringContainsString('"libecpg>=18.5-r0"', $dockerfile);
@@ -285,14 +285,14 @@ final class CiCoverageGateConfigurationTest extends TestCase
         $this->assertNotFalse($productionStagePosition);
         $productionStage = substr($dockerfile, $productionStagePosition);
         $this->assertStringContainsString('"brotli-libs>=1.2.1-r0"', $productionStage);
-        $this->assertStringContainsString('"busybox>=1.37.0-r32"', $productionStage);
+        $this->assertStringContainsString('"busybox>=1.38.0-r12"', $productionStage);
         $this->assertStringContainsString('"curl>=8.23.0-r0"', $productionStage);
         $this->assertStringContainsString('"libcurl>=8.23.0-r0"', $productionStage);
         $this->assertStringContainsString('"libxml2>=2.13.9-r5"', $productionStage);
         $this->assertStringContainsString('"libcrypto3>=3.5.10-r0"', $productionStage);
         $this->assertStringContainsString('"libssl3>=3.5.10-r0"', $productionStage);
         $this->assertStringContainsString('"openssl>=3.5.10-r0"', $productionStage);
-        $this->assertStringContainsString('"sqlite-libs>=3.54.1-r0"', $productionStage);
+        $this->assertStringContainsString('"sqlite-libs>=3.54.1-r1"', $productionStage);
         $this->assertStringContainsString('/var/www/html/docker/healthcheck-app.sh', $dockerfile);
         $this->assertStringContainsString('worker|scheduler', $healthcheck);
         $workerHealthcheckPosition = strpos($healthcheck, 'worker|scheduler');
@@ -345,66 +345,26 @@ final class CiCoverageGateConfigurationTest extends TestCase
         }
     }
 
-    public function test_production_frankenphp_rebuild_pins_scanner_required_go_security_updates(): void
+    public function test_production_frankenphp_checks_the_pinned_binary_before_packaging(): void
     {
         $dockerfile = $this->readProjectFile('Dockerfile');
-        $prepare = $this->readProjectFile('docx-processor/frankenphp-security/prepare.sh');
-        $this->assertStringContainsString('go mod edit -require=golang.org/x/net@v0.64.0', $prepare);
-        $this->assertStringContainsString('go mod edit -require=golang.org/x/crypto@v0.60.0', $prepare);
+        $verify = $this->readProjectFile('docx-processor/frankenphp-security/verify.sh');
 
-        $this->assertStringContainsString(
-            'COPY docx-processor/frankenphp-security /opt/artifactflow-frankenphp-security',
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            'sh /opt/artifactflow-frankenphp-security/prepare.sh',
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            'sh /opt/artifactflow-frankenphp-security/verify.sh /usr/local/bin/frankenphp',
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            'FROM dunglas/frankenphp:builder-php8.5-alpine@sha256:3b672209c1201d4c980d4aa76b962171fdb063b47e0108c50d61331488d23d5f AS frankenphp-security-builder',
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            'CustomVersion=FrankenPHP v1.13.2 PHP $PHP_VERSION Caddy',
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            "go version | grep -E '^go version go1\\.27\\.5[[:space:]]'",
-            $dockerfile,
-        );
-        $this->assertMatchesRegularExpression(
-            '/FROM golang:1\\.27\\.5-alpine3\\.24@sha256:[a-f0-9]{64} AS go-toolchain/',
-            $dockerfile,
-        );
-        $this->assertStringContainsString('COPY --from=go-toolchain /usr/local/go /opt/go', $dockerfile);
-        $this->assertStringContainsString('GOROOT=/opt/go', $dockerfile);
-        $this->assertStringContainsString('GOTOOLCHAIN=local', $dockerfile);
-        $this->assertStringContainsString('PATH="/opt/go/bin:${PATH}"', $dockerfile);
-        $this->assertStringContainsString(
-            "grep -E '^/usr/local/bin/frankenphp: go1\\.27\\.5$'",
-            $dockerfile,
-        );
-        $this->assertStringNotContainsString('go get ', $dockerfile);
-        $this->assertStringContainsString(
-            "grep -E 'golang\\.org/x/net[[:space:]]+v0\\.64\\.0'",
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            "grep -E 'golang\\.org/x/crypto[[:space:]]+v0\\.60\\.0'",
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            "grep -E 'google\\.golang\\.org/grpc[[:space:]]+v1\\.84\\.0'",
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            "grep -E 'github\\.com/getkin/kin-openapi[[:space:]]+v0\\.151\\.0'",
-            $dockerfile,
-        );
+        $this->assertStringContainsString('FROM frankenphp-base AS frankenphp-security-check', $dockerfile);
+        $this->assertStringContainsString('RUN --network=none --mount=type=bind,from=go-toolchain', $dockerfile);
+        $this->assertStringContainsString('source=docx-processor/frankenphp-security,target=/opt/artifactflow-frankenphp-security', $dockerfile);
+        $this->assertStringContainsString('sh /opt/artifactflow-frankenphp-security/verify.sh', $dockerfile);
+        $this->assertStringContainsString('COPY --from=frankenphp-security-check /frankenphp-build-info.txt', $dockerfile);
+        $this->assertStringContainsString('go version -m "$binary" > "$build_info"', $verify);
+        $this->assertStringContainsString('FrankenPHP v1.14.2 PHP 8.6.1 Caddy', $verify);
+        $this->assertStringContainsString('/usr/local/bin/frankenphp: go1.27.5', $verify);
+        $this->assertStringContainsString('go-jose/v4[[:space:]]+v4\.1\.9', $verify);
+        $this->assertStringContainsString('go-jose/v3([[:space:]]|$)', $verify);
+        $this->assertStringContainsString('kin-openapi[[:space:]]+v0\.154\.0', $verify);
+        $this->assertStringContainsString('grpc[[:space:]]+v1\.86\.0', $verify);
+        $this->assertStringContainsString('x/crypto[[:space:]]+v0\.62\.0', $verify);
+        $this->assertStringContainsString('x/net[[:space:]]+v0\.65\.0', $verify);
+        $this->assertStringContainsString('smoke-tls.sh "$binary"', $verify);
     }
 
     public function test_release_waits_for_the_reusable_ci_gate_on_the_exact_tag_commit(): void
@@ -616,7 +576,7 @@ final class CiCoverageGateConfigurationTest extends TestCase
             $this->fail('composer.json must define require-dev dependencies.');
         }
 
-        $this->assertSame('^4.0.6', $requireDev['pestphp/pest-plugin-type-coverage'] ?? null);
+        $this->assertSame('^5.0.2', $requireDev['pestphp/pest-plugin-type-coverage'] ?? null);
 
         $composerLock = $this->readProjectFile('composer.lock');
         $this->assertStringContainsString('"name": "pestphp/pest-plugin-type-coverage"', $composerLock);

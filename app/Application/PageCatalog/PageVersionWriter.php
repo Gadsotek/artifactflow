@@ -170,6 +170,7 @@ final readonly class PageVersionWriter
             }
 
             if ($prepared->derivative instanceof PreparedArtifactDerivative) {
+                /** @var string $derivativeStoragePath Calculated above for this derivative. */
                 $prepared->derivative->stagedContent->promoteTo(
                     $derivativeStoragePath,
                     'Failed to store artifact derivative.',

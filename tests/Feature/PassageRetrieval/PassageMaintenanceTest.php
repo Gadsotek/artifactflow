@@ -184,7 +184,7 @@ final class PassageMaintenanceTest extends TestCase
         $this->settings->forceFill(['max_markdown_bytes' => 8, 'max_html_bytes' => 8, 'artifact_max_bytes' => 8])->save();
         app(InstallationLimitSettings::class)->forgetCachedValues();
         $disk = $this->createMock(\Illuminate\Contracts\Filesystem\Filesystem::class);
-        $disk->method('size')->with($version->content_storage_path)->willReturn(8);
+        $disk->expects(self::once())->method('size')->with($version->content_storage_path)->willReturn(8);
         $disk->method('readStream')->willReturnCallback(static function () {
             $stream = fopen('php://memory', 'w+b');
             self::assertIsResource($stream);

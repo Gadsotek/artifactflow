@@ -16,78 +16,34 @@ final class DocxProcessorIsolationConfigurationTest extends TestCase
         $app = $this->serviceBlock($compose, 'app', 'artifact-host');
 
         $this->assertStringContainsString(
-            'COPY frankenphp-security /opt/artifactflow-frankenphp-security',
+            'FROM dunglas/frankenphp:1.14.2-php8.6-alpine@sha256:8be76794609355e3f36a7774f602c4d5098d8e0a21da5c10c02bcd3987ba334d AS frankenphp-base',
             $dockerfile,
         );
-        $this->assertStringContainsString(
-            'sh /opt/artifactflow-frankenphp-security/prepare.sh',
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            'sh /opt/artifactflow-frankenphp-security/verify.sh /usr/local/bin/frankenphp',
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            'FROM dunglas/frankenphp:builder-php8.5-alpine@sha256:3b672209c1201d4c980d4aa76b962171fdb063b47e0108c50d61331488d23d5f AS frankenphp-security-builder',
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            'FROM dunglas/frankenphp:1-php8.5-alpine@sha256:f4947926b4c5070176be7c72b03939e045f7ae9d249a3219cf9708bd5e6d0ff2',
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            'CustomVersion=FrankenPHP v1.13.2 PHP $PHP_VERSION Caddy',
-            $dockerfile,
-        );
-        $this->assertStringContainsString("go1\\.27\\.5[[:space:]]", $dockerfile);
-        $this->assertMatchesRegularExpression(
-            '/FROM golang:1\\.27\\.5-alpine3\\.24@sha256:[a-f0-9]{64} AS go-toolchain/',
-            $dockerfile,
-        );
-        $this->assertStringContainsString('COPY --from=go-toolchain /usr/local/go /opt/go', $dockerfile);
-        $this->assertStringContainsString('GOROOT=/opt/go', $dockerfile);
-        $this->assertStringContainsString('GOTOOLCHAIN=local', $dockerfile);
-        $this->assertStringContainsString('PATH="/opt/go/bin:${PATH}"', $dockerfile);
-        $this->assertStringContainsString(
-            "grep -E '^/usr/local/bin/frankenphp: go1\\.27\\.5$'",
-            $dockerfile,
-        );
-        $this->assertStringNotContainsString('go get ', $dockerfile);
-        $this->assertStringContainsString(
-            "grep -E 'golang\\.org/x/net[[:space:]]+v0\\.64\\.0'",
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            "grep -E 'golang\\.org/x/crypto[[:space:]]+v0\\.60\\.0'",
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            "grep -E 'google\\.golang\\.org/grpc[[:space:]]+v1\\.84\\.0'",
-            $dockerfile,
-        );
-        $this->assertStringContainsString(
-            "grep -E 'github\\.com/getkin/kin-openapi[[:space:]]+v0\\.151\\.0'",
-            $dockerfile,
-        );
+        $this->assertStringContainsString('FROM frankenphp-base AS frankenphp-security-check', $dockerfile);
+        $this->assertStringContainsString('RUN --network=none --mount=type=bind,from=go-toolchain', $dockerfile);
+        $this->assertStringContainsString('source=frankenphp-security,target=/opt/artifactflow-frankenphp-security', $dockerfile);
+        $this->assertStringContainsString('sh /opt/artifactflow-frankenphp-security/verify.sh', $dockerfile);
+        $this->assertStringContainsString('COPY --from=frankenphp-security-check /frankenphp-build-info.txt', $dockerfile);
         $this->assertStringContainsString("RUN install-php-extensions \\\n    pcntl \\\n    zip", $dockerfile);
         $this->assertStringNotContainsString('docker-php-ext-install', $dockerfile);
-        $this->assertStringContainsString('libreoffice-writer=25.8.7.3-r0', $dockerfile);
+        $this->assertStringContainsString('libreoffice-writer=25.8.7.3-r5', $dockerfile);
         $this->assertStringContainsString('font-dejavu=2.37-r6', $dockerfile);
         $this->assertStringContainsString('font-liberation=2.1.5-r2', $dockerfile);
         $this->assertStringContainsString('tzdata=2026f-r0', $dockerfile);
-        $this->assertStringContainsString('util-linux=2.42.3-r1', $dockerfile);
+        $this->assertStringContainsString('util-linux=2.42.4-r3', $dockerfile);
         $this->assertStringContainsString('"brotli-libs>=1.2.1-r0"', $dockerfile);
-        $runtimeStagePosition = strpos($dockerfile, 'FROM dunglas/frankenphp:1-php8.5-alpine@sha256:');
+        $runtimeStagePosition = strpos($dockerfile, 'FROM frankenphp-base AS production');
         $this->assertNotFalse($runtimeStagePosition);
         $runtimeStage = substr($dockerfile, $runtimeStagePosition);
-        $this->assertStringContainsString('"busybox>=1.37.0-r32"', $runtimeStage);
+        $this->assertStringContainsString('RUN setcap -r /usr/local/bin/frankenphp', $runtimeStage);
+        $this->assertStringContainsString('"busybox>=1.38.0-r12"', $runtimeStage);
         $this->assertStringContainsString('"curl>=8.23.0-r0"', $runtimeStage);
         $this->assertStringContainsString('"libcurl>=8.23.0-r0"', $runtimeStage);
         $this->assertStringContainsString('"libxml2>=2.13.9-r5"', $runtimeStage);
         $this->assertStringContainsString('"libcrypto3>=3.5.10-r0"', $runtimeStage);
         $this->assertStringContainsString('"libssl3>=3.5.10-r0"', $runtimeStage);
         $this->assertStringContainsString('"openssl>=3.5.10-r0"', $runtimeStage);
-        $this->assertStringContainsString('"sqlite-libs>=3.54.1-r0"', $runtimeStage);
+        $this->assertStringContainsString('"sqlite-libs>=3.54.1-r1"', $runtimeStage);
         $this->assertStringNotContainsString('apt-get', $dockerfile);
         $this->assertStringNotContainsString('dpkg', $dockerfile);
         $this->assertStringContainsString('USER docx-processor', $dockerfile);
@@ -203,7 +159,7 @@ final class DocxProcessorIsolationConfigurationTest extends TestCase
             $this->readProjectFile('app/Application/PageCatalog/DocxProcessorProtocol.php'),
         );
         $this->assertStringContainsString(
-            'libreoffice-writer=' . $version . '-r0',
+            'libreoffice-writer=' . $version . '-r5',
             $this->readProjectFile('docx-processor/Dockerfile'),
         );
         $this->assertStringContainsString(

@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1.7
 
-FROM php:8.5.12-cli-trixie@sha256:ce5d49625b9c50020dc1ce3c9cf4cdfa31cba31b6651e72daa3e6f5a010d234a AS php-base
+FROM dunglas/frankenphp:1.14.2-php8.6-alpine@sha256:8be76794609355e3f36a7774f602c4d5098d8e0a21da5c10c02bcd3987ba334d AS frankenphp-base
 
-ARG INSTALL_XDEBUG=0
+FROM php:8.6.1-cli-trixie@sha256:f147b01a2bd734fd4e08e17dc2d94af736910522e9e6f7a7e36b404bbfc8859a AS php-base
 
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
     COMPOSER_HOME=/tmp/composer \
@@ -20,6 +20,7 @@ RUN apt-get update \
         libapt-pkg7.0 \
         libbrotli1 \
         libicu-dev \
+        libonig-dev \
         libpq-dev \
         libzip-dev \
         linux-libc-dev \
@@ -31,22 +32,15 @@ RUN apt-get update \
     && docker-php-ext-install -j"$(nproc)" \
         bcmath \
         intl \
+        mbstring \
         pcntl \
         pdo_pgsql \
         sockets \
         zip \
-    && if [ "${INSTALL_XDEBUG}" = "1" ]; then pecl install xdebug && docker-php-ext-enable xdebug; fi \
-    && rm -rf /tmp/pear ~/.pearrc /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/*
 
-COPY --from=composer:2.9@sha256:b09bccd91a78fe8a9ab4b33d707b862e8fe54fec17782e32683ad2a69c46867d /usr/bin/composer /usr/local/bin/composer
+COPY --from=composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646 /usr/bin/composer /usr/local/bin/composer
 COPY docker/php/conf.d/90-security.ini /usr/local/etc/php/conf.d/90-security.ini
-COPY docker/php/conf.d/99-xdebug.ini /tmp/99-xdebug.ini
-
-RUN if [ "${INSTALL_XDEBUG}" = "1" ]; then \
-      mv /tmp/99-xdebug.ini /usr/local/etc/php/conf.d/99-xdebug.ini; \
-    else \
-      rm -f /tmp/99-xdebug.ini; \
-    fi
 
 FROM php-base AS production-vendor
 
@@ -104,10 +98,11 @@ RUN if ! getent group "${APP_GID}" >/dev/null; then \
 FROM runtime-base AS dev
 
 ARG INSTALL_PCOV=0
+ARG INSTALL_XDEBUG=0
 
-COPY docker/php/conf.d/95-pcov.ini /tmp/95-pcov.ini
-
-RUN apt-get update \
+RUN --mount=type=bind,source=docker/php,target=/tmp/php-config \
+    --mount=type=tmpfs,target=/tmp/php-extension \
+    apt-get update \
     && apt-get install -y --no-install-recommends \
         libjpeg62-turbo-dev \
         libpng-dev \
@@ -115,12 +110,14 @@ RUN apt-get update \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" exif gd \
     && if [ "${INSTALL_PCOV}" = "1" ]; then \
-      pecl install pcov \
-      && docker-php-ext-enable pcov \
-      && cp /tmp/95-pcov.ini /usr/local/etc/php/conf.d/95-pcov.ini; \
+      sh /tmp/php-config/install-dev-extension.sh pcov \
+      && cp /tmp/php-config/conf.d/95-pcov.ini /usr/local/etc/php/conf.d/95-pcov.ini; \
     fi \
-    && rm -f /tmp/95-pcov.ini \
-    && rm -rf /tmp/pear ~/.pearrc /var/lib/apt/lists/*
+    && if [ "${INSTALL_XDEBUG}" = "1" ]; then \
+      sh /tmp/php-config/install-dev-extension.sh xdebug \
+      && cp /tmp/php-config/conf.d/99-xdebug.ini /usr/local/etc/php/conf.d/99-xdebug.ini; \
+    fi \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --chown=app:app . /var/www/html
 
@@ -132,7 +129,7 @@ CMD ["sh", "/var/www/html/docker/start-local.sh"]
 
 # Native raster decoding lives in a separate minimal image. It receives no
 # application source, database client, credentials, or artifact storage.
-FROM php:8.5.12-cli-alpine3.24@sha256:eef5baa8671b37f2909d4b2f1849ea663df6ff4fe8936f102208ce54f1e32e01 AS image-parser
+FROM php:8.6.1-cli-alpine3.24@sha256:0c19c9d866d8e69bb4c5190bf48bea651487fba8bb0366d0b493a7e338e532f9 AS image-parser
 
 # Patch the pinned base's Alpine packages with targeted minimums. Use the same
 # OpenSSL, BusyBox, libxml2, and SQLite security floors as the production app.
@@ -144,7 +141,7 @@ RUN apk add --no-cache --virtual .image-parser-build-deps \
     && docker-php-ext-install -j"$(nproc)" exif gd \
     && apk add --no-cache \
         "brotli-libs>=1.2.1-r0" \
-        "busybox>=1.37.0-r32" \
+        "busybox>=1.37.0-r35" \
         ca-certificates \
         "c-ares>=1.34.8-r0" \
         "curl>=8.23.0-r0" \
@@ -158,7 +155,8 @@ RUN apk add --no-cache --virtual .image-parser-build-deps \
         "musl-utils>=1.2.6-r3" \
         "openssl>=3.5.10-r0" \
         socat=1.8.1.3-r0 \
-        "sqlite-libs>=3.54.1-r0" \
+        "sqlite-libs>=3.54.1-r1" \
+        "ssl_client>=1.37.0-r35" \
     && apk del .image-parser-build-deps
 
 COPY image-parser /srv/image-parser
@@ -184,67 +182,35 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
 
 CMD ["/srv/image-parser/start.sh"]
 
-# Keep the Go toolchain separate from the pinned PHP/FrankenPHP builder so
-# standard-library security updates do not require changing the PHP runtime.
+# Verify the shipped binary and exercise internal TLS in an isolated build stage.
 FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS go-toolchain
+FROM frankenphp-base AS frankenphp-security-check
+RUN --network=none --mount=type=bind,from=go-toolchain,source=/usr/local/go,target=/opt/go \
+    --mount=type=bind,source=docx-processor/frankenphp-security,target=/opt/artifactflow-frankenphp-security \
+    --mount=type=tmpfs,target=/tmp \
+    PATH="/opt/go/bin:$PATH" GOTOOLCHAIN=local sh /opt/artifactflow-frankenphp-security/verify.sh
 
-# FrankenPHP 1.13.2 requires Go 1.27. Rebuild with the patched compiler and
-# reviewed Smallstep migration to go-jose/v4.1.6; verify the compiled result.
-FROM dunglas/frankenphp:builder-php8.5-alpine@sha256:3b672209c1201d4c980d4aa76b962171fdb063b47e0108c50d61331488d23d5f AS frankenphp-security-builder
+FROM frankenphp-base AS production
 
-COPY --from=go-toolchain /usr/local/go /opt/go
-COPY docx-processor/frankenphp-security /opt/artifactflow-frankenphp-security
-
-ENV GOROOT=/opt/go \
-    GOTOOLCHAIN=local \
-    PATH="/opt/go/bin:${PATH}"
-
-WORKDIR /go/src/app/caddy
-
-RUN go version | grep -E '^go version go1\.27\.5[[:space:]]' \
-    && sh /opt/artifactflow-frankenphp-security/prepare.sh
-
-WORKDIR /go/src/app/caddy/frankenphp
-
-RUN GOBIN=/usr/local/bin ../../go.sh install \
-        -ldflags "-w -s -extldflags '-Wl,-z,stack-size=0x80000' -X 'github.com/caddyserver/caddy/v2.CustomVersion=FrankenPHP v1.13.2 PHP $PHP_VERSION Caddy' -X 'github.com/caddyserver/caddy/v2.CustomBinaryName=frankenphp' -X 'github.com/caddyserver/caddy/v2/modules/caddyhttp.ServerHeader=FrankenPHP Caddy'" \
-        -buildvcs=true \
-    && go version -m /usr/local/bin/frankenphp \
-        | grep -E '^/usr/local/bin/frankenphp: go1\.27\.5$' \
-    && go version -m /usr/local/bin/frankenphp \
-        | grep -E 'google\.golang\.org/grpc[[:space:]]+v1\.84\.0' \
-    && go version -m /usr/local/bin/frankenphp \
-        | grep -E 'github\.com/getkin/kin-openapi[[:space:]]+v0\.151\.0' \
-    && go version -m /usr/local/bin/frankenphp \
-        | grep -E 'golang\.org/x/crypto[[:space:]]+v0\.60\.0' \
-    && go version -m /usr/local/bin/frankenphp \
-        | grep -E 'golang\.org/x/net[[:space:]]+v0\.64\.0' \
-    && sh /opt/artifactflow-frankenphp-security/verify.sh /usr/local/bin/frankenphp
-
-FROM dunglas/frankenphp:1-php8.5-alpine@sha256:f4947926b4c5070176be7c72b03939e045f7ae9d249a3219cf9708bd5e6d0ff2 AS production
-
-COPY --from=frankenphp-security-builder /usr/local/bin/frankenphp /usr/local/bin/frankenphp
-COPY --from=frankenphp-security-builder /opt/artifactflow-frankenphp-notices /usr/local/share/licenses/artifactflow-frankenphp
+COPY --from=frankenphp-security-check /frankenphp-build-info.txt /usr/local/share/licenses/artifactflow-frankenphp/build-info.txt
 
 # The base image is pinned by digest, which freezes the OS packages it shipped.
 # Rather than a blanket `apk upgrade`, patch only packages Trivy flags. The
 # minimum-version constraint below intentionally permits a later patched Alpine
 # revision, so this layer is not byte-for-byte reproducible from the base digest
 # alone; the release image digest, SBOM, and provenance identify the exact output.
-# The source-rebuilt binary uses Go 1.27.5 and x/net 0.64.0 for the December
-# Go security fixes. The build verifies the selected Go and module versions.
 # Current apk minimums: c-ares CVE-2026-33630 is fixed in 1.34.8-r0;
 # OpenSSL CVE-2026-124709 and CVE-2026-107494 are fixed by 3.5.10-r0;
-# BusyBox CVE-2026-140044 is fixed in 1.37.0-r32;
+# BusyBox CVE-2026-124747 is fixed in 1.38.0-r12 on Alpine 3.25;
 # PostgreSQL client library findings against 18.4-r0 are fixed in 18.5-r0;
 # Brotli CVE-2026-111497 is fixed in 1.2.1-r0;
 # curl/libcurl CVE-2026-92392 is fixed in 8.23.0-r0;
 # libxml2 CVE-2026-11979 is fixed in 2.13.9-r5;
-# SQLite fixes are available in 3.54.1-r0.
+# SQLite CVE-2026-119586 is fixed in 3.54.1-r1.
 RUN setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp \
     && apk add --no-cache \
         "brotli-libs>=1.2.1-r0" \
-        "busybox>=1.37.0-r32" \
+        "busybox>=1.38.0-r12" \
         "c-ares>=1.34.8-r0" \
         "curl>=8.23.0-r0" \
         "libcrypto3>=3.5.10-r0" \
@@ -256,11 +222,13 @@ RUN setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp \
         "musl>=1.2.6-r3" \
         "musl-utils>=1.2.6-r3" \
         "openssl>=3.5.10-r0" \
-        "sqlite-libs>=3.54.1-r0"
+        "sqlite-libs>=3.54.1-r1" \
+        "ssl_client>=1.38.0-r12"
 
 RUN install-php-extensions \
     bcmath \
     intl \
+    mbstring \
     pcntl \
     pdo_pgsql \
     sockets \

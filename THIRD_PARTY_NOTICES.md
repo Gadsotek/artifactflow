@@ -6,13 +6,11 @@ replaces, the dependency manifests and generated software bills of materials.
 
 ## FrankenPHP security dependencies
 
-The app and DOCX images compile modified Apache-2.0 Smallstep crypto 0.91.0,
-certificates 0.30.2 and cli-utils 0.12.2 sources to use the official
-go-jose/v4.1.6 release. The exact input hashes, source patches, upstream
-attribution and verification contract are in
-[the build migration](docx-processor/frankenphp-security/README.md).
-Both images retain the original license texts, build information and migration
-metadata at `/usr/local/share/licenses/artifactflow-frankenphp`.
+The app and DOCX images use the upstream FrankenPHP 1.14.2 binary. Both images
+retain the verified Go compiler and module metadata at
+`/usr/local/share/licenses/artifactflow-frankenphp/build-info.txt`.
+[FrankenPHP source and license](https://github.com/php/frankenphp/tree/v1.14.2)
+[Binary verification](docx-processor/frankenphp-security/README.md)
 
 ## Claude Desktop connector
 
