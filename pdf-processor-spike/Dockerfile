@@ -1,6 +1,6 @@
 # Disabled, non-production PDF extraction candidate. This separate build
 # context is used only by `make pdf-processor-spike-test`.
-FROM php:8.5.12-cli-alpine3.24@sha256:eef5baa8671b37f2909d4b2f1849ea663df6ff4fe8936f102208ce54f1e32e01 AS pdf-processor-spike-builder
+FROM php:8.6.1-cli-alpine3.24@sha256:0c19c9d866d8e69bb4c5190bf48bea651487fba8bb0366d0b493a7e338e532f9 AS pdf-processor-spike-builder
 
 ARG PDFBOX_VERSION=3.0.8
 ARG PDFBOX_SHA512=768847238f683568507bf73570a2b6fedcbe58b25c7b4f97fba536ba110b290fe96ba065aed58629d41fb94857d76bc1978c2f31d294b553c69f287f71ee9600
@@ -27,7 +27,7 @@ RUN mkdir -p /opt/pdf-spike-classes \
         -fstack-protector-strong -Wl,-z,relro,-z,now \
         -o /opt/artifactflow-process-deny /src/process-deny-exec.c -lseccomp
 
-FROM php:8.5.12-cli-alpine3.24@sha256:eef5baa8671b37f2909d4b2f1849ea663df6ff4fe8936f102208ce54f1e32e01 AS pdf-processor-spike
+FROM php:8.6.1-cli-alpine3.24@sha256:0c19c9d866d8e69bb4c5190bf48bea651487fba8bb0366d0b493a7e338e532f9 AS pdf-processor-spike
 
 ARG PDFBOX_VERSION=3.0.8
 ARG PDFBOX_SHA512=768847238f683568507bf73570a2b6fedcbe58b25c7b4f97fba536ba110b290fe96ba065aed58629d41fb94857d76bc1978c2f31d294b553c69f287f71ee9600
@@ -36,7 +36,7 @@ ARG PDFBOX_SHA512=768847238f683568507bf73570a2b6fedcbe58b25c7b4f97fba536ba110b29
 # OpenSSL, BusyBox, libxml2, and SQLite security floors as the production app.
 RUN apk add --no-cache \
         "brotli-libs>=1.2.1-r0" \
-        "busybox>=1.37.0-r32" \
+        "busybox>=1.37.0-r35" \
         ca-certificates=20261020-r0 \
         "curl>=8.23.0-r0" \
         "libcrypto3>=3.5.10-r0" \
@@ -47,7 +47,8 @@ RUN apk add --no-cache \
         "musl-utils>=1.2.6-r3" \
         openjdk21-jre-headless=21.0.13.1_p2-r0 \
         "openssl>=3.5.10-r0" \
-        "sqlite-libs>=3.54.1-r0" \
+        "sqlite-libs>=3.54.1-r1" \
+        "ssl_client>=1.37.0-r35" \
         "zlib>=1.4-r0" \
     && addgroup -S -g 10002 pdf-spike \
     && adduser -S -D -H -u 10002 -G pdf-spike -s /sbin/nologin pdf-spike

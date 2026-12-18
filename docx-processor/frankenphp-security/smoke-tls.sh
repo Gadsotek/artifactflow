@@ -3,7 +3,7 @@ set -eu
 
 test "$#" -eq 1
 binary=$1
-probe=$(mktemp -d /tmp/artifactflow-jose-tls.XXXXXX)
+probe=$(mktemp -d /tmp/artifactflow-internal-tls.XXXXXX)
 cat > "$probe/Caddyfile" <<'CADDY'
 {
     admin off
@@ -14,7 +14,7 @@ cat > "$probe/Caddyfile" <<'CADDY'
 localhost:18443 {
     bind 127.0.0.1
     tls internal
-    respond "ArtifactFlow JOSE migration TLS probe"
+    respond "ArtifactFlow internal TLS probe"
 }
 CADDY
 
@@ -33,5 +33,5 @@ curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1
     --resolve localhost:18443:127.0.0.1 \
     --noproxy '*' --cacert "$probe/data/caddy/pki/authorities/local/root.crt" \
     https://localhost:18443 > "$probe/response.txt"
-grep -Fx 'ArtifactFlow JOSE migration TLS probe' "$probe/response.txt"
+grep -Fx 'ArtifactFlow internal TLS probe' "$probe/response.txt"
 echo 'FrankenPHP internal TLS issues a certificate and serves a verified HTTPS response.'
