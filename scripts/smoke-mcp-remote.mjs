@@ -1,13 +1,12 @@
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const BRIDGE_VERSION = '0.18.3';
+const BRIDGE_VERSION = '0.19.0';
 const BEARER_TOKEN = 'artifactflow-nightly-bridge-token';
 const AUTHORIZATION = `Bearer ${BEARER_TOKEN}`;
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,8 +22,6 @@ let forwardedClientName;
 if (!smokeWorkingDirectory) {
   throw new Error('MCP_BRIDGE_SMOKE_CWD must point at a dedicated empty working directory.');
 }
-
-const bridgeRequire = createRequire(resolve(bridgeDirectory, 'package.json'));
 
 // ArtifactFlow supplies Authorization through an environment placeholder. Two
 // tokens must select different credential caches, even with identical CLI args.
@@ -70,86 +67,6 @@ try {
   else process.env.AUTH_HEADER = priorHeader;
 }
 console.log('Bridge expanded-header credential-cache isolation regression passed.');
-
-// GHSA-6pq8-jhm2-2vcw: comma serialization must tolerate JSON or parsed
-// objects without a callable toString. This is dependency coverage, not a
-// claim that ArtifactFlow exposes this serialization path to remote input.
-const qs = bridgeRequire('qs');
-for (const encodeValuesOnly of [false, true]) {
-  const options = { arrayFormat: 'comma', encodeValuesOnly };
-  const input = JSON.parse('{"items":["start",{"toString":"untrusted"},"end"]}');
-  assert.doesNotThrow(
-    () => qs.stringify(input, options),
-    'GHSA-6pq8-jhm2-2vcw: non-callable toString must not crash comma serialization.',
-  );
-  assert.equal(
-    qs.stringify(input, options),
-    encodeValuesOnly
-      ? 'items=start,%5Bobject%20Object%5D,end'
-      : 'items=start%2C%5Bobject%20Object%5D%2Cend',
-  );
-  for (const parsed of [
-    qs.parse('items[][label]=value', { plainObjects: true }),
-    qs.parse('items[0][toString]=untrusted', { allowPrototypes: true }),
-    JSON.parse('{"items":[[{"toString":"untrusted"}]]}'),
-  ]) {
-    assert.equal(qs.stringify(parsed, options), 'items=%5Bobject%20Object%5D');
-  }
-  assert.equal(
-    qs.stringify({ items: ['one', 2, true] }, options),
-    encodeValuesOnly ? 'items=one,2,true' : 'items=one%2C2%2Ctrue',
-  );
-  assert.equal(qs.stringify({ items: [{ toString: () => 'custom' }] }, options), 'items=custom');
-  assert.throws(
-    () =>
-      qs.stringify(
-        {
-          items: [
-            {
-              toString() {
-                throw new SyntaxError('fixture');
-              },
-            },
-          ],
-        },
-        options,
-      ),
-    SyntaxError,
-    'User-defined exceptions must not be swallowed by the security fix.',
-  );
-}
-assert.deepEqual(qs.parse('name=example&tags[]=one&tags[]=two'), {
-  name: 'example',
-  tags: ['one', 'two'],
-});
-console.log('Bridge qs comma serialization regression passed.');
-// GHSA-jqcg-44mw-7w3h: neither trust path may accept a forged forwarded address
-// from an IPv4 peer through a native IPv6 or short-prefix mapped trust subnet.
-const proxyaddr = bridgeRequire('proxy-addr');
-for (const subnet of ['::ffff:10.0.0.0/8', '::/1']) {
-  for (const trusted of [[subnet], [subnet, '2001:db8::/32']]) {
-    for (const remoteAddress of ['203.0.113.10', '::ffff:203.0.113.10']) {
-      assert.equal(
-        proxyaddr(
-          { connection: { remoteAddress }, headers: { 'x-forwarded-for': '127.0.0.1' } },
-          trusted,
-        ),
-        remoteAddress,
-        `Untrusted socket peer must not control the client address through ${subnet}.`,
-      );
-    }
-  }
-}
-for (const trusted of [['::ffff:10.0.0.0/104'], ['::ffff:10.0.0.0/104', '2001:db8::/32']]) {
-  const trust = proxyaddr.compile(trusted);
-  assert.equal(trust('10.1.2.3'), true);
-  assert.equal(trust('::ffff:10.1.2.3'), true);
-  assert.equal(trust('203.0.113.10'), false);
-  assert.equal(trust('::ffff:203.0.113.10'), false);
-  assert.equal(trust('::1'), false);
-}
-assert.equal(proxyaddr.compile(['2001:db8::/32'])('2001:db8::1'), true);
-console.log('Bridge proxy-address trust regression passed.');
 
 // The bridge's authentication probes carry user-supplied headers. Follow a
 // redirect within the selected origin, but never send those headers elsewhere.

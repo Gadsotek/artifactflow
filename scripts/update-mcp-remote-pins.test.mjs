@@ -146,24 +146,28 @@ for (const [label, change, message] of [
   [
     'a non-registry dependency',
     (lock) => {
-      lock.packages['node_modules/qs'].resolved = 'https://example.invalid/qs.tgz';
+      lock.packages['node_modules/open'].resolved = 'https://example.invalid/open.tgz';
     },
     /registry/,
   ],
   [
     'a dependency without integrity',
     (lock) => {
-      delete lock.packages['node_modules/express'].integrity;
+      delete lock.packages['node_modules/open'].integrity;
     },
     /integrity/,
   ],
-  [
-    'a changed qs override',
+  ...['express', 'qs', 'proxy-addr'].map((name) => [
+    `a reintroduced ${name} dependency`,
     (lock) => {
-      lock.packages['node_modules/qs'].version = '99.0.0';
+      lock.packages[`node_modules/mcp-remote/node_modules/${name}`] = {
+        version: '1.0.0',
+        resolved: `https://registry.npmjs.org/${name}/-/${name}-1.0.0.tgz`,
+        integrity: lock.packages['node_modules/open'].integrity,
+      };
     },
-    /qs override/,
-  ],
+    /retired Express dependencies/i,
+  ]),
   [
     'a changed undici lock',
     (lock) => {

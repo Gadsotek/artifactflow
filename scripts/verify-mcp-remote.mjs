@@ -3,16 +3,13 @@ import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const EXPECTED_VERSION = '0.18.3';
+const EXPECTED_VERSION = '0.19.0';
 const EXPECTED_NODE_RANGE = '>=20.18.1';
-const EXPECTED_LOCK_SHA256 = '8a26db39f71c6b1baa48f0ac36cf16cfb8a78864dd1e37830c723a85fca4572f';
-const EXPECTED_QS_VERSION = '6.16.1';
+const EXPECTED_LOCK_SHA256 = '375db44a3f26083d88d6c622aa5870370e18670abbd3f0648ebdddc432d22406';
 const EXPECTED_UNDICI_VERSION = '7.30.1';
 const MINIMUM_NODE_VERSION = [20, 18, 1];
 const EXPECTED_INTEGRITY =
-  'sha512-N1aGFmztrNtPHbjXvfSSYk5yZjwkNYX2fedKw+4mVIXkSb+Nz1flzxf2zzDQWu0cCjN4xX8/UrZFcpM/cADXRQ==';
-const EXPECTED_QS_INTEGRITY =
-  'sha512-5Px6J7rfHBAGUhNQ3es4YzcOdBBw0SDcVtThJml4RdnKw4tKs2epA0kPZ+K8X+WiHktT93RHVcQ/3ym5aTCgtg==';
+  'sha512-AUXj8NK0hNhpJRICZaWaHl6O7pbg7TnwMJi3viQuZAlKdmXfsfCgtJWhO+uHzmFcydOTBX8ltkI0G2VfulOZaw==';
 const EXPECTED_UNDICI_INTEGRITY =
   'sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==';
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,7 +38,6 @@ const lock = readJson(lockPath);
 const connectorSource = readFileSync(resolve(repositoryRoot, 'scripts/connect-mcp.sh'), 'utf8');
 const lockedRoot = lock.packages?.[''];
 const lockedBridge = lock.packages?.['node_modules/mcp-remote'];
-const lockedQs = lock.packages?.['node_modules/qs'];
 const lockedUndici = lock.packages?.['node_modules/undici'];
 
 const nodeVersion = process.versions.node.split('.').map((part) => Number.parseInt(part, 10));
@@ -87,10 +83,6 @@ requireCondition(
   `mcp-remote must remain exactly pinned to ${EXPECTED_VERSION} in package.json.`,
 );
 requireCondition(
-  manifest.overrides?.qs === EXPECTED_QS_VERSION,
-  `qs must remain overridden to the reviewed ${EXPECTED_QS_VERSION} security release.`,
-);
-requireCondition(
   manifest.overrides?.undici === EXPECTED_UNDICI_VERSION,
   `undici must remain overridden to the reviewed ${EXPECTED_UNDICI_VERSION} security release.`,
 );
@@ -110,14 +102,6 @@ requireCondition(
   lockedBridge?.integrity === EXPECTED_INTEGRITY,
   'The reviewed mcp-remote tarball integrity changed; re-review it before updating the pin.',
 );
-requireCondition(
-  lockedQs?.version === EXPECTED_QS_VERSION,
-  `The lock resolved qs to ${lockedQs?.version ?? 'nothing'}, expected ${EXPECTED_QS_VERSION}.`,
-);
-requireCondition(
-  lockedQs?.integrity === EXPECTED_QS_INTEGRITY,
-  'The reviewed qs tarball integrity changed; re-review it before updating the override.',
-);
 
 requireCondition(
   lockedUndici?.version === EXPECTED_UNDICI_VERSION,
@@ -130,13 +114,17 @@ requireCondition(
 
 let registryPackages = 0;
 for (const [name, entry] of Object.entries(lock.packages ?? {})) {
-  if (!entry.resolved) {
+  if (name === '') {
     continue;
   }
 
+  requireCondition(
+    !/(?:^|\/)node_modules\/(?:express|qs|proxy-addr)$/u.test(name),
+    `The lock reintroduces retired Express dependencies at ${name}.`,
+  );
   registryPackages += 1;
   requireCondition(
-    entry.resolved.startsWith('https://registry.npmjs.org/'),
+    entry.resolved?.startsWith('https://registry.npmjs.org/'),
     `Locked package ${name} does not resolve from the HTTPS npm registry: ${entry.resolved}`,
   );
   requireCondition(
