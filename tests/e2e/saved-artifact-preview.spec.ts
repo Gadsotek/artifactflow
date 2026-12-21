@@ -688,8 +688,11 @@ test('saved HTML artifact executes only inside the controller-served sandbox @ar
   await expect(editDialog).toBeVisible();
   const savedSourceEditor = editDialog.locator('[data-source-editor-mount] .cm-content');
   await expect(savedSourceEditor).toBeVisible();
-  await savedSourceEditor.click();
-  await page.keyboard.press('ControlOrMeta+A');
+  // Clear the CodeMirror selection with a key event before inserting text.
+  // Firefox's insertText does not reliably replace selected content.
+  await savedSourceEditor.press('ControlOrMeta+A');
+  await savedSourceEditor.press('Backspace');
+  await expect(editDialog.locator('[data-editor-textarea]')).toHaveValue('');
   await page.keyboard.insertText('unsaved parent edit must survive preview refresh');
   await expect(editDialog.locator('[data-editor-textarea]')).toHaveValue(
     'unsaved parent edit must survive preview refresh',
@@ -853,12 +856,12 @@ test('historical HTML versions stay inside the artifact-origin sandbox @artifact
   const editDialog = page.locator('#html-source-editor');
   await expect(editDialog).toBeVisible();
   const editSource = editDialog.locator('[data-source-editor-mount] .cm-content');
-  await editSource.click();
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.insertText(
-    '<!doctype html><html><body><h1>Current artifact</h1></body></html>',
-  );
-  await expect(editDialog.locator('[data-editor-textarea]')).toHaveValue(/Current artifact/u);
+  await editSource.press('ControlOrMeta+A');
+  await editSource.press('Backspace');
+  await expect(editDialog.locator('[data-editor-textarea]')).toHaveValue('');
+  const replacement = '<!doctype html><html><body><h1>Current artifact</h1></body></html>';
+  await page.keyboard.insertText(replacement);
+  await expect(editDialog.locator('[data-editor-textarea]')).toHaveValue(replacement);
   await editDialog.getByRole('button', { name: 'Save new version' }).click();
 
   await expect(editDialog).toBeHidden({ timeout: 20_000 });
