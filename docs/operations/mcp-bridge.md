@@ -3,7 +3,7 @@
 [MCP setup](mcp.md)
 
 Claude's supported Desktop JSON path cannot supply ArtifactFlow's static
-bearer token directly. The connector therefore uses `mcp-remote@0.18.3` for
+bearer token directly. The connector therefore uses `mcp-remote@0.19.0` for
 all supported local clients, including Codex releases that need the stdio bridge.
 
 The [Claude Desktop extension](mcp-desktop.md) packages the same reviewed lock
@@ -56,7 +56,8 @@ make test TEST_FILTER=ConnectMcp
 
 The helper checks the explicit values against the exact candidate bytes and
 validates every target before writing. It refuses unexpected source drift,
-changes to the Node.js floor or qs override, and non-registry or unhashed packages.
+changes to the Node.js floor or Undici override, reintroduced Express, qs, or
+proxy-addr packages, and non-registry or unhashed packages.
 It does not fetch, install, commit, push, or replace the human review. Record the
 review here, run a clean locked install and the authenticated smoke below, then
 run the repository's full required gates before committing.
@@ -103,6 +104,25 @@ when releasing the extension, including its sensitive token setting and the
 built-in runtime. Update the extension version when its distributed contents
 change, including a reviewed bridge upgrade. The bundle does not install
 updates itself. Preserve the original bridge smoke and all existing gates.
+
+## Reviewed version 0.19.0
+
+The review covers upstream commit `a59993b3012a0972a9c9a3d2ae9588e26834ebcb`.
+The bridge serves its OAuth callback with Node's HTTP server. The new
+lock removes Express, qs, proxy-addr, and their transitive dependencies.
+The verifier and pin updater reject their reintroduction. Undici stays at
+7.30.1 and the Node.js floor stays at 20.18.1.
+[Upstream diff](https://github.com/punkpeye/mcp-remote/compare/v0.18.3...v0.19.0)
+
+The change also adds an opt-in instructions file, accepts UTF-8 byte order
+marks in JSON arguments, and returns an unknown-tool error for ignored tools.
+ArtifactFlow continues to use the static bearer header and the authenticated
+loopback smoke covers that path. The Desktop extension advances to 1.0.17.
+
+The independently checked tarball integrity is
+`sha512-AUXj8NK0hNhpJRICZaWaHl6O7pbg7TnwMJi3viQuZAlKdmXfsfCgtJWhO+uHzmFcydOTBX8ltkI0G2VfulOZaw==`.
+The reviewed lock SHA-256 is
+`375db44a3f26083d88d6c622aa5870370e18670abbd3f0648ebdddc432d22406`.
 
 ## Reviewed version 0.18.3
 

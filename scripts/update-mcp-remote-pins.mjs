@@ -96,25 +96,9 @@ function update() {
     /^const EXPECTED_NODE_RANGE = '([^']+)';$/gmu,
     'EXPECTED_NODE_RANGE',
   );
-  const qsVersion = capture(
-    verifier,
-    /^const EXPECTED_QS_VERSION = '([^']+)';$/gmu,
-    'EXPECTED_QS_VERSION',
-  );
-  const qsIntegrity = capture(
-    verifier,
-    /^const EXPECTED_QS_INTEGRITY =\s*'([^']+)';$/gmu,
-    'EXPECTED_QS_INTEGRITY',
-  );
   requireCondition(
     manifest.engines?.node === nodeRange && lock.packages?.['']?.engines?.node === nodeRange,
     'Node floor changes require a separate review and fixture update.',
-  );
-  requireCondition(
-    manifest.overrides?.qs === qsVersion &&
-      lock.packages?.['node_modules/qs']?.version === qsVersion &&
-      lock.packages?.['node_modules/qs']?.integrity === qsIntegrity,
-    'The qs override changed; review it separately.',
   );
   requireCondition(
     manifest.overrides?.undici === undiciVersion &&
@@ -125,6 +109,10 @@ function update() {
   requireCondition(lock.lockfileVersion === 3, 'The reviewed lock must use lockfileVersion 3.');
   for (const [name, entry] of Object.entries(lock.packages ?? {})) {
     if (name === '') continue;
+    requireCondition(
+      !/(?:^|\/)node_modules\/(?:express|qs|proxy-addr)$/u.test(name),
+      `The lock reintroduces retired Express dependencies at ${name}; review them separately.`,
+    );
     requireCondition(
       typeof entry.resolved === 'string' &&
         entry.resolved.startsWith('https://registry.npmjs.org/') &&
