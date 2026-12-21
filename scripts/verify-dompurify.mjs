@@ -4,10 +4,8 @@
 //
 // DOMPurify is the sanitizer that runs on the MAIN app origin over rendered
 // Mermaid SVG (resources/js/mermaid-renderer.js), so its version is security
-// relevant. It is not a direct dependency; mermaid pulls it in and package.json
-// "overrides" pins the exact vetted version. A future `npm install` or lockfile
-// regeneration could silently drop that override — this check, wired into
-// `make audit` (audit-js), turns that into a loud failure.
+// relevant. The app pins it directly, and the override keeps any transitive
+// consumer on that same reviewed release.
 
 /* global console */
 

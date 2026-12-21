@@ -62,23 +62,26 @@ final class MermaidRendererSecurityTest extends TestCase
         $this->assertIsArray($package);
         $dependencies = $package['dependencies'] ?? null;
         $this->assertIsArray($dependencies);
-        $this->assertSame('12.4.1', $dependencies['mermaid'] ?? null);
+        $this->assertSame('13.0.0', $dependencies['mermaid'] ?? null);
+        $this->assertSame('13.0.0', $dependencies['@mermaid-js/layout-elk'] ?? null);
+        $this->assertSame('3.5.1', $dependencies['dompurify'] ?? null);
 
         $overrides = $package['overrides'] ?? null;
         $this->assertIsArray($overrides);
         $this->assertSame('0.12.0', $overrides['elkjs'] ?? null);
-        $this->assertSame('4.18.1', $overrides['lodash-es'] ?? null);
 
         $renderer = (string) file_get_contents(base_path('resources/js/mermaid-renderer.js'));
 
         $this->assertStringContainsString("layout: 'dagre'", $renderer);
         $this->assertStringContainsString("look: 'classic'", $renderer);
-        $this->assertStringContainsString("securityLevel: 'strict'", $renderer);
-        $this->assertStringContainsString("secure: ['htmlLabels', 'flowchart']", $renderer);
+        $this->assertStringContainsString("securityLevel: 'stricter'", $renderer);
+        $this->assertStringContainsString("secure: ['htmlLabels', 'flowchart', 'imageLabels']", $renderer);
+        $this->assertStringContainsString('imageLabels: false', $renderer);
         $this->assertStringContainsString('htmlLabels: false', $renderer);
         $this->assertStringContainsString("'script, foreignObject, iframe, object, embed, image'", $renderer);
         $this->assertStringContainsString("attributeName.startsWith('on')", $renderer);
         $this->assertStringContainsString("attributeName === 'href' || attributeName === 'xlink:href' || attributeName === 'src'", $renderer);
         $this->assertStringContainsString('canvas.innerHTML = safeSvg(svg)', $renderer);
+        $this->assertStringContainsString('DOMPurify.sanitize', $renderer);
     }
 }

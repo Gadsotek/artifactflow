@@ -1,22 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
 import ELK from 'elkjs/lib/elk.bundled.js';
-
-const layoutRequire = createRequire(import.meta.resolve('dagre-d3-es'));
-const { template, unset } = await import(pathToFileURL(layoutRequire.resolve('lodash-es')).href);
-
-test('Mermaid layout dependency refuses executable template import names', () => {
-  assert.throws(() => template('value', { imports: { 'x = 1': 1 } }), /Invalid/u);
-});
-
-test('Mermaid layout dependency cannot delete inherited prototype properties through array paths', () => {
-  const prototype = { marker: 'retained' };
-  const object = Object.create(prototype);
-  unset(object, ['__proto__', 'marker']);
-  assert.equal(prototype.marker, 'retained');
-});
 
 test('reviewed ELK release lays out connected nodes through the bundled API', async () => {
   const elk = new ELK();

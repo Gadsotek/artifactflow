@@ -1,3 +1,5 @@
+import DOMPurify from 'dompurify';
+
 let mermaidConfigured = false;
 let diagramSequence = 0;
 
@@ -49,7 +51,9 @@ function safeSvg(svg) {
   svgElement.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   svgElement.setAttribute('focusable', 'false');
 
-  return svgElement.outerHTML;
+  return DOMPurify.sanitize(svgElement.outerHTML, {
+    USE_PROFILES: { svg: true, svgFilters: true },
+  });
 }
 
 function renderFailure(canvas) {
@@ -63,15 +67,18 @@ async function configuredMermaid() {
   const { default: mermaid } = await import('mermaid');
 
   if (!mermaidConfigured) {
+    const { default: elkLayouts } = await import('@mermaid-js/layout-elk');
+    mermaid.registerLayoutLoaders(elkLayouts);
     mermaid.initialize({
       startOnLoad: false,
-      // Preserve pre-v12 layout and appearance for existing diagrams.
+      // Mermaid 13 maps this legacy layout name to its built-in layered engine.
       layout: 'dagre',
       look: 'classic',
-      securityLevel: 'strict',
-      secure: ['htmlLabels', 'flowchart'],
+      securityLevel: 'stricter',
+      secure: ['htmlLabels', 'flowchart', 'imageLabels'],
       suppressErrorRendering: true,
       htmlLabels: false,
+      imageLabels: false,
       flowchart: {
         htmlLabels: false,
         useMaxWidth: true,
