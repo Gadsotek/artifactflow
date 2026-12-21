@@ -268,7 +268,7 @@ const supportedDiagrams = [
 
 for (const dark of [false, true]) {
   test(
-    'Mermaid 12 retains full diagram rendering in ' +
+    'Mermaid retains full diagram rendering in ' +
       (dark ? 'dark' : 'light') +
       ' mode @artifact-security',
     async ({ page }) => {

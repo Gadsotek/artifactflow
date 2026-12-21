@@ -26,7 +26,7 @@ when distributing the package. Review and upgrade instructions are in
 
 ### ELK 0.12.0 (elkjs)
 
-Mermaid 12 bundles the full ELK layout engine. ArtifactFlow pins elkjs to
+ArtifactFlow uses Mermaid's ELK layout plugin and pins elkjs to
 0.12.0, whose upstream source includes the GPL secondary-license grant.
 The exact package, version, registry URL, integrity and license expression
 are reviewed in [the dependency policy](security/dependency-license-policy.json);

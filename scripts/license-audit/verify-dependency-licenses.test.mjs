@@ -152,7 +152,7 @@ test('does not approve an incomplete package policy by comparing absent metadata
   }
 });
 
-test('ships ELK notices and license texts next to the chunks that contain its code', async () => {
+test('ships license texts and notices for the Mermaid modules and ELK in the bundle', async () => {
   const { retainMermaidLicenses } = await import('../../resources/build/mermaid-licenses.js');
   const plugin = retainMermaidLicenses();
   const assets = [];
@@ -162,13 +162,24 @@ test('ships ELK notices and license texts next to the chunks that contain its co
       code: 'ELK_CODE',
       modules: { '/app/node_modules/elkjs/lib/elk.bundled.js': {} },
     },
+    mermaid: {
+      type: 'chunk',
+      code: 'MERMAID_CODE',
+      modules: {
+        '/app/node_modules/mermaid/dist/index.js': {},
+        '/app/node_modules/@mermaid-js/core/dist/index.js': {},
+      },
+    },
     app: { type: 'chunk', code: 'APP_CODE', modules: { '/app/resources/js/app.js': {} } },
   };
   plugin.generateBundle.call({ emitFile: (asset) => assets.push(asset) }, {}, bundle);
   assert.match(bundle.elk.code, /ELK 0.12.0/u);
   assert.ok(bundle.elk.code.includes('licenses/elkjs-0.12.0/NOTICE.txt'));
   assert.equal(bundle.app.code, 'APP_CODE');
-  assert.equal(assets.length, 3);
+  for (const name of ['mermaid', '@mermaid-js/core']) {
+    assert.ok(assets.some((asset) => asset.fileName === `licenses/${name}/LICENSE`));
+    assert.ok(assets.some((asset) => asset.fileName === `licenses/${name}/THIRD_PARTY_NOTICES`));
+  }
   const notice = assets.find((asset) => asset.fileName.endsWith('/NOTICE.txt'));
   assert.match(notice.source, /ff5771d7165445c42c408bb8a090c8035272218c/u);
   assert.ok(notice.source.includes('eclipse-elk/elk'));
