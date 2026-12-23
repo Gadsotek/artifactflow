@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ArtifactFlow Roadmap | Governed Document Formats</title>
-<meta name="description" content="ArtifactFlow's public direction: the 1.0 artifact workflow, nested workspaces, and default-off searchable PDF, Excel, and Word artifacts, with PDF OCR later.">
+<title>ArtifactFlow Features and Roadmap | Search, Sharing and MCP</title>
+<meta name="description" content="Explore full-text search, version history and rollback, page relationships, external sharing and MCP. See which document formats need extra setup.">
 <link rel="canonical" href="https://artifactflow.app/roadmap/">
-<meta property="og:title" content="ArtifactFlow Roadmap | Governed Document Formats">
-<meta property="og:description" content="The 1.0 artifact workflow, released nested workspaces, default-off searchable PDF, XLSX, and DOCX artifacts, and their production-enablement proof.">
+<meta property="og:title" content="ArtifactFlow Features and Roadmap | Search, Sharing and MCP">
+<meta property="og:description" content="Explore full-text search, version history and rollback, page relationships, external sharing and MCP. See which document formats need extra setup.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://artifactflow.app/roadmap/">
 <meta property="og:site_name" content="ArtifactFlow">
 <meta property="og:image" content="https://artifactflow.app/assets/artifactflow-social.png?v=20261213-2">
 <meta property="og:image:alt" content="A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="ArtifactFlow Roadmap | Governed Document Formats">
-<meta name="twitter:description" content="Direction without invented dates: nested workspaces and opt-in native-text PDF shipped; default-off XLSX and DOCX are implemented; PDF OCR remains later.">
+<meta name="twitter:title" content="ArtifactFlow Features and Roadmap | Search, Sharing and MCP">
+<meta name="twitter:description" content="Explore full-text search, version history and rollback, page relationships, external sharing and MCP. See which document formats need extra setup.">
 <meta name="twitter:image" content="https://artifactflow.app/assets/artifactflow-social.png?v=20261213-2">
 <meta name="twitter:image:alt" content="A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.">
 <meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)" data-theme-color="light">
@@ -27,8 +27,8 @@
 {
   "@context": "https://schema.org",
   "@type": "WebPage",
-  "name": "ArtifactFlow Roadmap",
-  "description": "The 1.0 artifact workflow, released nested workspaces, default-off searchable PDF, XLSX, and DOCX artifacts, and required security proof.",
+  "name": "ArtifactFlow Features and Roadmap",
+  "description": "Explore full-text search, version history and rollback, page relationships, external sharing and MCP. See which document formats need extra setup.",
   "url": "https://artifactflow.app/roadmap/",
   "isPartOf": { "@id": "https://artifactflow.app/#website" }
 }
@@ -55,9 +55,9 @@
 <main id="main">
   <header class="detail-hero">
     <div class="shell">
-      <p class="eyebrow">Product direction</p>
-      <h1>A shared workspace, growing deliberately.</h1>
-      <p class="lede">Direction, not a release promise. Three-level nested shared workspaces shipped in v0.0.9. Searchable, versioned PDF, Excel, and Word artifacts are implemented behind independent default-off processor and production-evidence gates.</p>
+      <p class="eyebrow">ArtifactFlow</p>
+      <h1>Features and roadmap</h1>
+      <p class="lede">Find a saved page, see what changed, connect it to related work and choose who can use it. Explore what ships today and what needs extra setup.</p>
       <div class="detail-actions">
         <a class="button button-primary" href="https://github.com/Gadsotek/artifactflow/blob/main/ROADMAP.md">Read the source roadmap ↗</a>
         <a class="button" href="https://github.com/Gadsotek/artifactflow/releases">View releases ↗</a>
@@ -70,30 +70,39 @@
       <div class="article-content">
         <section id="now">
           <p class="kicker">Available now</p>
-          <h2>A focused workspace for useful AI-generated work.</h2>
-          <p>Version 1.0 brings the existing artifact workflow into its first stable release. Ongoing work focuses on security, correctness, usability, documentation, and deliberately scoped format support. Default-off capabilities still require their deployment checks.</p>
+          <h2>What can I do with ArtifactFlow?</h2>
           <ul class="detail-list">
-            <li><strong>HTML, Markdown, and Mermaid</strong>Preserve, search, version, and share artifacts through authenticated personal and shared workspaces.</li>
-            <li><strong>Visible page hierarchy</strong>The Library, Overview, page detail, and MCP expose authorization-filtered parent and child context within one workspace.</li>
-            <li><strong>Normalized raster images</strong>PNG/JPEG uploads cross an isolated parser boundary and retain only re-encoded pixels.</li>
-            <li><strong>Opt-in searchable PDFs</strong>Native-text PDFs retain private originals, extract bounded untrusted text in a dedicated processor, and use native artifact-origin viewing.</li>
-            <li><strong>Default-off Excel and Word</strong>XLSX uses a bounded typed visible-cell projection; DOCX uses only an independently validated searchable PDF derivative. Both retain exact private originals.</li>
-            <li><strong>Nested shared workspaces</strong>Root, child, and grandchild workspaces preserve exact content boundaries while parent authority flows through explicit inheritance rules.</li>
-            <li><strong>Isolated HTML execution</strong>Generated HTML runs on the separate artifact origin under the documented iframe, CSP, and signed-preview boundary.</li>
-            <li><strong>Scoped MCP access</strong>Dedicated discovery, search, read, create, replace, organize, revert, description, and sharing tools reuse live application authorization without granting preview capabilities.</li>
+            <li><strong>Full-text search</strong>Find a report by a line you remember or a calculator by a label inside it. Search covers indexed text from the current version of pages you can access. <a href="/#search">Try three examples.</a></li>
+            <li><strong>Version history and rollback</strong>Every saved content change creates a version. Compare HTML or Markdown source, see who saved each revision and <a href="/workflow/#revise">restore retained content</a> as a new version. The page keeps its link, title and permissions.</li>
+            <li><strong>Connected pages</strong>Show which guide goes with a tool, flag conflicting advice or point readers to a replacement. <a href="#relationships">See all four relationships.</a></li>
+            <li><strong>Personal and shared workspaces</strong>Organize pages in a hierarchy, add tags and categories, and pin favorites. <a href="#beta">Nested shared workspaces</a> support three levels.</li>
+            <li><strong>Access and audit history</strong>Use workspace roles and page permissions to control who can read or edit. Check the audit history to see who changed what and when.</li>
+            <li><strong>External sharing</strong>When enabled, share a single page with someone outside your workspace. Choose an <a href="#sharing">expiring or one-time link</a> and revoke it when needed.</li>
+            <li><strong>AI clients through MCP</strong>Let an authorized client find related pages, read source, organize the library, save revisions and roll back changes. Choose workspaces and actions for each connection. <a href="/mcp/#example">See an example request.</a></li>
+            <li><strong>Interactive tools and guides</strong>Run self-contained HTML in an <a href="/security/">isolated preview</a>. Write Markdown with wiki links and Mermaid diagrams. Save PNG or JPEG images as re-encoded pixels.</li>
+            <li><strong>Optional document formats</strong>Search text in PDFs and Word documents or visible cells in Excel workbooks. <a href="#documents">PDF, XLSX and DOCX</a> need isolated processors and are disabled by default.</li>
           </ul>
-          <div class="callout">
-            <strong>Workspace libraries stay exact</strong>
-            <p>Nested membership can grant authority downward, but selecting a parent never merges descendant pages, categories, storage counters, Library filters, or selected MCP scopes.</p>
-          </div>
+        </section>
+
+        <section id="relationships">
+          <p class="kicker">Page relationships</p>
+          <h2>Which guide goes with this calculator?</h2>
+          <p>Choose <strong>Add relationship</strong> on an editable page. Each page keeps its own history and permissions. People only see connections to pages they can access.</p>
+          <ul class="detail-list">
+            <li><strong>Complements</strong>Link the pricing calculator to the guide that explains its discounts.</li>
+            <li><strong>Replaces</strong>Propose that the new pricing policy replaces last year’s. After review and confirmation, readers with access see a <em>Replaced by</em> link on the old page. By default, the old page is marked deprecated.</li>
+            <li><strong>Conflicts with</strong>Flag two guides that specify different discount limits.</li>
+            <li><strong>Is derived from</strong>Show which research report informed the sales one-pager.</li>
+          </ul>
+          <p>Updating the same calculator? Save a new version. Use a relationship when both pages need their own links and history.</p>
         </section>
 
         <section id="sharing">
           <p class="kicker">Shipped in v0.0.7</p>
-          <h2>Narrow external sharing is available.</h2>
+          <h2>Send a client one page.</h2>
           <p>External sharing is implemented and disabled by default. Expiring links permit multiple viewing sessions until expiry; one-time links allow exactly one successful redemption with no time-based expiry. The established session continues while authorized. Both modes are manually revocable and cannot be combined. A bearer link does not authenticate the recipient, and revocation cannot retract delivered content.</p>
           <p>ArtifactFlow stores only a hash of the random secret, reveals only the selected page, re-checks live state on every load, consumes one-time links atomically, and keeps executable HTML on the isolated artifact origin. See the <a href="/security/#external-sharing">sharing boundaries</a>.</p>
-          <p>This is intentionally not broad public hosting: there is no public navigation, search, reusable unlimited link, recipient account, or workspace disclosure.</p>
+          <p>For example, send a customer a pricing calculator they can run without an ArtifactFlow account. They cannot browse the workspace, search your library or open the version history. Browser links follow updates. An authorized MCP client can also pin a retained version.</p>
         </section>
 
         <section id="beta">
@@ -153,7 +162,7 @@
 
         <section id="not-promised">
           <p class="kicker">Explicitly not promised</p>
-          <h2>A candidate is not a date, order, or commitment.</h2>
+          <h2>Direction, not a release promise.</h2>
           <ul class="detail-list">
             <li><strong>No target dates</strong>The roadmap does not promise a release date or quarter for candidate work.</li>
             <li><strong>No guaranteed ordering</strong>Feedback and security findings may change priorities before a candidate is scheduled.</li>
@@ -180,6 +189,7 @@
       <aside class="detail-aside" aria-label="On this page">
         <strong>On this page</strong>
         <a href="#now">Available now</a>
+        <a href="#relationships">Page relationships</a>
         <a href="#sharing">External sharing</a>
         <a href="#beta">Nested workspaces</a>
         <a href="#documents">Document formats</a>

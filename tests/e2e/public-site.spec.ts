@@ -205,6 +205,27 @@ for (const width of [1280, 390]) {
 test.describe('public website without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
+  test('example searches reveal a match inside each page by keyboard', async ({ page }) => {
+    await page.goto('http://public-site.test/');
+    const example = page.getByRole('group', { name: 'Example searches' });
+    const query = example.getByRole('radio', { name: 'pilot stores' });
+    await expect(query).toBeChecked();
+    await query.focus();
+    for (const [phrase, title, target] of [
+      ['pilot stores', 'Launch brief', '/roadmap/#sharing'],
+      ['annual discount', 'Pricing calculator', '/mcp/#example'],
+      ['planned leave', 'Sprint capacity planner', '#planner'],
+    ]) {
+      const selected = example.getByRole('radio', { name: phrase });
+      await expect(selected).toBeChecked();
+      await expect(example.getByRole('heading', { level: 3 })).toHaveText(title);
+      await expect(example.locator('mark:visible')).toHaveText(phrase);
+      await expect(example.getByRole('link')).toHaveAttribute('href', target);
+      await selected.press('ArrowRight');
+    }
+    await expect(query).toBeChecked();
+  });
+
   test('the sample and screenshot are still readable', async ({ page }) => {
     await page.goto('http://public-site.test/');
     await expect(page.locator('#capacity')).toHaveText('39');

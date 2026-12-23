@@ -286,7 +286,7 @@ final class PublicSiteSeoTest extends TestCase
 
             if ($relativePath === 'site/index.html') {
                 $this->assertSame(
-                    '/assets/home.css?v=20261214-1',
+                    '/assets/home.css?v=20261218-2',
                     $this->singleAttribute($xpath, '//link[@rel="stylesheet"][2]', 'href', $relativePath),
                 );
             }
@@ -704,7 +704,7 @@ final class PublicSiteSeoTest extends TestCase
         $this->assertStringContainsString('Searchable PDF artifacts', $roadmapPage);
         $this->assertStringContainsString('Searchable Excel workbooks', $roadmapPage);
         $this->assertStringContainsString('Searchable Word documents', $roadmapPage);
-        $this->assertStringContainsString('ArtifactFlow Roadmap | Governed Document Formats', $roadmapPage);
+        $this->assertStringContainsString('<title>ArtifactFlow Features and Roadmap | Search, Sharing and MCP</title>', $roadmapPage);
         $this->assertStringNotContainsString('Word Next', $roadmapPage);
         $this->assertStringContainsString('application-owned typed viewer', $roadmapPage);
         $this->assertStringContainsString('independently validated passive PDF', $roadmapPage);

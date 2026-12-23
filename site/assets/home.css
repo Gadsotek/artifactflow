@@ -21,11 +21,16 @@
   color: var(--accent-dark);
 }
 
-.home-hero .lede,
-.home-page .section-head .lede {
+.home-hero .lede {
   max-width: 44ch;
   margin-bottom: 0;
   font-size: clamp(1.05rem, 1.55vw, 1.2rem);
+}
+
+.home-hero .lede strong {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--ink);
 }
 
 .home-hero .button {
@@ -42,6 +47,7 @@
   margin: 0;
 }
 
+.search-example,
 .planner {
   --pad: clamp(1.2rem, 2.4vw, 2rem);
   min-width: 0;
@@ -54,6 +60,7 @@
   box-shadow: 0 1.2rem 3.5rem -1.6rem rgba(55, 39, 140, 0.4);
 }
 
+.search-choices,
 .planner-head {
   padding: 1.2rem var(--pad) 0;
   border-radius: var(--radius) var(--radius) 0 0;
@@ -61,17 +68,101 @@
   background: #19192b;
 }
 
+.search-choices .mono,
 .planner-head .mono {
   color: #beb9ff;
   font-size: 0.68rem;
   letter-spacing: 0.12em;
 }
 
+.search-choices h2,
 .planner-head h2 {
   max-width: none;
   margin: 0.3rem 0 0.5rem;
   font-size: clamp(1.35rem, 2.4vw, 1.8rem);
   letter-spacing: -0.03em;
+}
+
+.search-phrases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-block: 0.8rem 1.4rem;
+}
+
+.search-phrases label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #676688;
+  border-radius: 2rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.search-phrases input {
+  margin: 0;
+  accent-color: #5146e5;
+  cursor: pointer;
+}
+
+.search-phrases label:hover {
+  border-color: #fff;
+}
+
+.search-phrases label:has(:checked) {
+  color: #19192b;
+  border-color: #dcd9ff;
+  background: #dcd9ff;
+}
+
+.search-phrases label:focus-within {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.search-matches {
+  display: grid;
+  gap: 1.25rem;
+  padding: var(--pad);
+}
+
+/* Keep the example the same height as readers switch phrases. */
+@supports selector(:has(*)) {
+  .search-matches article {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+
+  .search-example:has([aria-controls="brief-match"]:checked) #brief-match,
+  .search-example:has([aria-controls="calculator-match"]:checked) #calculator-match,
+  .search-example:has([aria-controls="planner-match"]:checked) #planner-match {
+    visibility: visible;
+  }
+}
+
+.search-matches h3 {
+  margin-top: 0.35rem;
+  font-size: 1.45rem;
+  letter-spacing: -0.025em;
+}
+
+.search-matches a {
+  margin-top: 0.65rem;
+  color: var(--accent-dark);
+}
+
+.search-matches p {
+  margin-bottom: 0;
+  color: var(--ink-soft);
+}
+
+.search-matches mark {
+  color: var(--ink);
+  background: var(--violet-card);
+  box-shadow: 0 2px var(--accent);
 }
 
 .planner-url {
@@ -209,12 +300,46 @@
   cursor: default;
 }
 
-.planner-example figcaption {
-  max-width: 57ch;
-  margin: 1rem auto 0;
-  color: var(--ink-soft);
-  font-size: 0.84rem;
-  text-align: center;
+#product {
+  padding-top: clamp(2rem, 3vw, 3rem);
+}
+
+.feature-overview {
+  margin-bottom: clamp(3rem, 6vw, 5rem);
+}
+
+.feature-overview h2 {
+  max-width: none;
+  margin-bottom: 1.3rem;
+  letter-spacing: 0.08em;
+}
+
+.feature-overview svg {
+  display: block;
+  margin-bottom: 0.85rem;
+  color: var(--accent-dark);
+}
+
+.feature-overview h3 {
+  margin-top: 0;
+  font-size: 1.15rem;
+}
+
+.feature-overview a {
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--violet-line);
+}
+
+.feature-overview a:hover,
+.feature-overview a:focus-visible {
+  color: var(--accent-dark);
+  text-decoration-color: currentColor;
+}
+
+.feature-overview p {
+  max-width: 35ch;
+  margin-bottom: 0;
 }
 
 .planner-story {
@@ -222,21 +347,14 @@
   grid-template-columns: 0.8fr 1.2fr;
   align-items: center;
   gap: clamp(2rem, 5vw, 4rem);
+  margin-bottom: 1.25rem;
 }
 
+#agents p:not(.kicker),
 .planner-story p:not(.kicker),
 .ownership-grid p:not(.kicker) {
   max-width: 42ch;
   color: var(--ink-soft);
-}
-
-.home-page .section-head {
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-}
-
-.home-page .section-head h2 {
-  margin: 0;
 }
 
 .questions details {
@@ -267,14 +385,9 @@
 }
 
 @media (max-width: 62rem) {
-  .home-hero .hero-grid,
-  .planner-story,
-  .home-page .section-head {
-    grid-template-columns: 1fr;
-  }
-
-  .home-hero .hero-grid,
+  .home-page .hero-grid,
   .planner-story {
+    grid-template-columns: minmax(0, 1fr);
     max-width: 43rem;
   }
 
@@ -289,10 +402,6 @@
   .home-hero .lede,
   .home-hero .hero-note {
     margin-inline: auto;
-  }
-
-  .home-page .section-head {
-    gap: 1rem;
   }
 }
 

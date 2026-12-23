@@ -2,21 +2,26 @@
 
 **A home for everything you build with AI.**
 
-ArtifactFlow is an open-source, self-hosted artifact library that works across AI providers.
-Keep single-file HTML tools, Markdown guides, diagrams and images together. Search
-inside your documents, run tools in your browser and decide who can read or edit each page.
+ArtifactFlow is an open-source, self-hosted library for AI-generated tools
+and documents. It works across AI providers.
 
-Build a sprint planner with Claude and save it in ArtifactFlow. Next week, ask Codex
-to add a slider for planned leave. Your team opens the updated planner at the same
-link without an AI subscription. The source and version history stay on your server.
+*Where did I put that one-pager I made last month?*
 
-[Try the example](https://artifactflow.app/) · [Connect an AI client](docs/operations/mcp.md) · [Self-host](https://artifactflow.app/self-hosting/) · [Releases](https://github.com/Gadsotek/artifactflow/releases)
+**Full-text search** finds *Launch brief* by the words `pilot stores` inside it,
+even if you’ve forgotten the title.
+
+- **Switch AI tools.** Save a single-file HTML planner from Claude. Ask Codex to update it through MCP.
+- **Connect pages.** Link a tool to its guide or propose a replacement.
+- **Roll back.** Restore retained content as a new version at the same link.
+- **Share externally.** When enabled, send an expiring or one-time link to one page.
+
+[Examples](https://artifactflow.app/#search) · [Features](https://artifactflow.app/roadmap/#now) · [MCP](docs/operations/mcp.md) · [Self-host](https://artifactflow.app/self-hosting/) · [Releases](https://github.com/Gadsotek/artifactflow/releases)
 
 ![Sprint capacity planner running inside ArtifactFlow with sample data](site/assets/app-artifact-live.jpg)
 
 ## Try it locally
 
-You'll need Docker with Compose v2 and GNU `make`.
+Requires Docker Compose v2 and GNU `make`.
 
 ```sh
 git clone https://github.com/Gadsotek/artifactflow
@@ -32,43 +37,50 @@ changed, rerun `make up`, then `make doctor`. [Sign in locally](http://localhost
 The bundled Compose stack is for local use only. Existing installations use
 `make migrate`. See [operations](docs/OPERATIONS.md) for upgrades and backups.
 
-## What you can save
+## What you can save and search
 
-| Format | How it works |
+Search indexes current content and respects permissions. Each content edit
+adds a version. Compare HTML or Markdown source within your retention limits.
+
+| Format | What you can find |
 | --- | --- |
-| Single-file HTML | Run AI-generated calculators, reports and dashboards in an isolated preview. Include scripts, styles and assets in the file. |
-| Markdown | Write guides with wiki links and Mermaid diagrams. |
-| PNG and JPEG | Keep re-encoded pixels. The original file and metadata are discarded. |
+| Single-file HTML | Search static text and labels. Run self-contained tools in an isolated preview. |
+| Markdown | Search inside one-pagers, reports and guides with wiki links and Mermaid diagrams. |
+| PNG and JPEG | Search titles, tags and descriptions. No OCR. Only re-encoded pixels are kept. |
 | [PDF](docs/architecture/pdf-artifacts.md), [XLSX](docs/architecture/xlsx-artifacts.md) and [DOCX](docs/architecture/docx-artifacts.md) | Optional, default-off processors extract searchable text or cells. DOCX requires PDF. Run `make build-assets` before enabling XLSX. |
 
 Viewing a PDF or a DOCX preview is download-equivalent. XLSX shows a read-only grid
 without recalculating formulas. See the [format contracts](docs/architecture/README.md).
 
-## Change AI tools mid-project
+## Work across AI clients
 
-Paste or upload a file, or connect an [MCP client](docs/operations/mcp.md).
-Grant access by workspace and operation. An authorized client can read the latest
-HTML or Markdown source and save a new version. ArtifactFlow rejects stale edits.
-You can compare source and restore versions within your retention limits.
+> Find the “annual discount” calculator. Check it against the current pricing
+> guide before saving any changes.
 
-Your AI tool generates the file. ArtifactFlow needs no AI API key and does
-not import chats or run a provider's backend. A client you authorize receives
-the content it reads.
+An [MCP client](https://artifactflow.app/mcp/#example) can search, read source,
+check related pages, organize and update work. You grant access by workspace
+and action. ArtifactFlow rejects stale edits. Clients receive what they read.
+
+Link complementary pages, flag conflicts or propose replacements for review.
+If you mark a one-pager as derived from a guide, an AI client can tell
+when the guide changes.
+
+Paste or upload without an AI key. Chats and provider backends stay outside ArtifactFlow.
 
 ## Share a page
 
-Teammates can search and open pages in their browser without Git. Workspace roles
-and page permissions control access. Audit entries show who changed what and when.
+Teammates use their browser without Git or an AI subscription. Workspace roles
+and page permissions control access. Audit history records changes.
 
-External sharing is **disabled by default**. When enabled, an authorized user
-can share one page. The link follows updates unless pinned to a retained version.
+External sharing is **disabled by default**. Once enabled, authorized users can
+share one page. Browser links follow updates. MCP can pin a retained version.
 Choose an expiring link for multiple sessions or a one-time link for one successful
 redemption with no time limit. The established session can continue while authorized.
 Both are revocable. Anyone with the link may use it, and revocation cannot recall
 delivered content. [Sharing details](docs/architecture/external-sharing.md)
 
 <details>
-<summary>More screenshots from the fictional Northstar Labs workspace</summary>
+<summary>Sample workspace screenshots</summary>
 
 ![Workspace home](site/assets/app-dashboard.jpg)
 
@@ -87,10 +99,11 @@ cookieless artifact host with a sandbox, restrictive CSP and short-lived signed
 preview URLs. Scanning is advisory. A sandboxed HTML artifact can still navigate itself
 and send data externally. WebRTC blocking is browser-dependent.
 
-Operators manage updates, backups and security. Pin a release or verified image digest.
-Check the [production guide](docs/operations/production.md), including the `__Host-`
-cookie requirements, and the [release checklist](RELEASE-CHECKLIST.md).
+Pin a release or verified image digest. See the [production guide](docs/operations/production.md)
+for `__Host-` cookies, updates and backups, and the [release checklist](RELEASE-CHECKLIST.md).
 ArtifactFlow has not had an independent security audit. [Report a vulnerability](SECURITY.md).
+
+For one Linux VM, see the [Podman reference deployment](https://github.com/Gadsotek/artifactflow-podman).
 
 ## Documentation
 

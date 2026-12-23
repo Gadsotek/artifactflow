@@ -60,8 +60,8 @@
   <header class="journey-hero">
     <p class="eyebrow">How it works</p>
     <h1>Start in Claude.<br><span>Edit in Codex.</span></h1>
-    <p class="lede">Your team bookmarked a sprint planner last month. This week two people are taking time off. Here’s how to update it without sending everyone a new link.</p>
-    <a class="button button-primary" href="/#top">Try the example <span aria-hidden="true">↗</span></a>
+    <p class="lede">You remember a slider labeled “Focus time” on a tool you made last month. Find it by those words, add planned leave and keep your team’s bookmark working.</p>
+    <a class="button button-primary" href="/#planner">Try the planner <span aria-hidden="true">↗</span></a>
   </header>
 
     <figure class="journey-map" aria-label="A sprint planner and its version history in a shared workspace.">
@@ -74,24 +74,24 @@
         <div class="journey-file-foot"><span>Shared with Product</span><span>Source + history</span></div>
       </div>
       <div class="journey-spine journey-spine-out" aria-hidden="true"><i></i><span>Version history</span></div>
-      <ol class="journey-revisions" aria-label="Illustrative version history"><li><span class="journey-dot"></span><strong>v1</strong><span>Team size</span></li><li><span class="journey-dot"></span><strong>v2</strong><span>Planned leave</span></li><li><span class="journey-dot"></span><strong>v3</strong><span>Holidays</span></li></ol>
+      <ol class="journey-revisions" aria-label="Illustrative version history"><li><span class="journey-dot"></span><strong>v1</strong><span>Team size</span></li><li><span class="journey-dot"></span><strong>v2</strong><span>Planned leave</span></li><li><span class="journey-dot"></span><strong>v3</strong><span>Restored v1</span></li></ol>
       <figcaption>Illustrative workflow. You choose what to save. There’s no automatic chat import.</figcaption>
     </figure>
   </div>
   <div class="shell">
     <ol class="journey-steps">
       <li id="create"><span class="journey-step-number">01</span><div><h2>Ask Claude for a single file</h2><p>“Build a sprint capacity planner for ten working days. Add sliders for team size and focus time. Put the styles and scripts in one HTML file with no external dependencies.”</p></div></li>
-      <li id="save"><span class="journey-step-number">02</span><div><h2>Save the planner</h2><p>Paste or upload the HTML to a shared workspace. Keep a Markdown guide nearby to explain how your team estimates focus time.</p><span id="identity" class="journey-detail">The planner gets its own page, owner and link.</span></div></li>
-      <li id="find"><span class="journey-step-number">03</span><div><h2>Use it at the next planning meeting</h2><p>Anyone with access can search for the planner and run it in an isolated browser preview. Six engineers at 70% focus time have 42 days of focused work between them.</p></div></li>
+      <li id="save"><span class="journey-step-number">02</span><div><h2>Connect the tool to its guide</h2><p>Save the HTML in a shared workspace. Use <strong>Add relationship</strong> to mark the planner as a <a href="/roadmap/#relationships">complement</a> to the Markdown guide explaining focus time.</p><span id="identity" class="journey-detail">Each page keeps its own link, owner and history.</span></div></li>
+      <li id="find"><span class="journey-step-number">03</span><div><h2>Find it again next month</h2><p>Search for <code>focus time</code>. Full-text search can match the slider label inside the HTML and the explanation in your Markdown guide. You only see pages you can access.</p><span class="journey-detail">Run the planner in an isolated browser preview. Six engineers at 70% focus time have 42 days of focused work.</span></div></li>
       <li id="reuse"><span class="journey-step-number">04</span><div><h2>Ask Codex to add planned leave</h2><p>“Read the sprint planner in ArtifactFlow. Subtract planned leave before applying focus time. Save a new version on the same page.”</p><span class="journey-detail">Connect an <a href="/mcp/">MCP-compatible client</a> with permission to find, read and update the planner. ArtifactFlow rejects stale edits.</span></div></li>
-      <li id="revise"><span class="journey-step-number">05</span><div><h2>Open the original bookmark</h2><p>Enter four days of leave. The estimate drops from 42 to 39 days, rounded. You can add public holidays in a third revision.</p><span id="versions" class="journey-detail">Compare source or restore earlier versions within your retention limits.</span></div></li>
-      <li id="share"><span class="journey-step-number">06</span><div><h2>Send a specific revision</h2><p>External sharing is optional and disabled by default. With admin enablement and the right permissions, send a link pinned to a retained version or let it follow future updates.</p><span class="journey-detail"><a href="/security/#external-sharing">How expiring and one-time links work →</a></span></div></li>
+      <li id="revise"><span class="journey-step-number">05</span><div><h2>Compare versions and roll back</h2><p>Open the original bookmark. Four days of leave bring the estimate down from 42 to 39 days, rounded. Search for <code>planned leave</code> to find the updated tool.</p><span id="versions" class="journey-detail">Prefer the simpler planner? Restore v1 from <strong>Versions</strong>. Its content becomes v3 at the same link. You can still inspect v2 within your retention limits.</span></div></li>
+      <li id="share"><span class="journey-step-number">06</span><div><h2>Share one version with a client</h2><p>External sharing is disabled by default. Once enabled, authorized users can send a link that follows updates. Want the client to see the leave slider after rollback? An authorized MCP client can create a link pinned to v2 while it’s retained.</p><span class="journey-detail"><a href="/security/#external-sharing">How expiring and one-time links work →</a></span></div></li>
     </ol>
 
     <section class="journey-details" aria-labelledby="journey-details-title">
       <div><h2 id="journey-details-title">What does the history show?</h2></div>
       <div class="journey-facts">
-        <article id="metadata"><h3>Changes to the file</h3><p>Each save adds a content version. Titles, tags and descriptions have a separate revision. You can compare source code. Visual comparisons are unavailable.</p></article>
+        <article id="metadata"><h3>Changes to the file</h3><p>Restoring content keeps today’s title, tags and permissions. You can compare source code. Visual comparisons are unavailable.</p></article>
         <article id="provenance"><h3>Who made each change</h3><p>ArtifactFlow records who saved each version and when. Optional provider and model names are self-reported.</p></article>
       </div>
     </section>

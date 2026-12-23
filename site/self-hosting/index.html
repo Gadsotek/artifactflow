@@ -92,6 +92,7 @@ php artisan artifactflow:install</code></pre>
           <p class="kicker">Mandatory production topology</p>
           <h2>One code image serves separate trust boundaries.</h2>
           <p>The supported production unit is the repository's Dockerfile-built image with <code>APP_ENV=production</code>. The runtime role and container command determine which responsibility each instance owns.</p>
+          <p>For a single Linux VM, the <a href="https://github.com/Gadsotek/artifactflow-podman">Podman reference deployment</a> uses rootless Podman, systemd Quadlet and nginx with TLS for both origins.</p>
           <ul class="detail-list">
             <li><strong><code>app</code></strong>Authenticated browser UI, sessions, editing, search, workspace management, MCP, and preview-grant issuance on the application hostname.</li>
             <li><strong><code>artifact-host</code></strong>Cookieless static artifact execution on a different hostname, accepting only signed saved previews and content-bound draft previews.</li>

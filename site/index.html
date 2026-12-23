@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ArtifactFlow | A home for everything you build with AI.</title>
-<meta name="description" content="ArtifactFlow is an open-source, self-hosted library for AI-generated tools and documents. Switch AI providers and keep your links, permissions and version history.">
+<meta name="description" content="Find AI-generated tools and documents by the words inside them. One self-hosted library with full-text search and version history across AI providers.">
 <link rel="canonical" href="https://artifactflow.app/">
 <meta property="og:title" content="ArtifactFlow | A home for everything you build with AI.">
-<meta property="og:description" content="ArtifactFlow is an open-source, self-hosted library for AI-generated tools and documents. Switch AI providers and keep your links, permissions and version history.">
+<meta property="og:description" content="Find AI-generated tools and documents by the words inside them. One self-hosted library with full-text search and version history across AI providers.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://artifactflow.app/">
 <meta property="og:site_name" content="ArtifactFlow">
@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="ArtifactFlow | A home for everything you build with AI.">
-<meta name="twitter:description" content="ArtifactFlow is an open-source, self-hosted library for AI-generated tools and documents. Switch AI providers and keep your links, permissions and version history.">
+<meta name="twitter:description" content="Find AI-generated tools and documents by the words inside them. One self-hosted library with full-text search and version history across AI providers.">
 <meta name="twitter:image" content="https://artifactflow.app/assets/artifactflow-social.png?v=20261213-2">
 <meta name="twitter:image:alt" content="A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.">
 <meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)" data-theme-color="light">
@@ -23,7 +23,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="/assets/theme.js?v=20260907-3" data-theme-bootstrap></script>
     <link rel="stylesheet" href="/assets/site.css?v=20260908-1">
-    <link rel="stylesheet" href="/assets/home.css?v=20261214-1">
+    <link rel="stylesheet" href="/assets/home.css?v=20261218-2">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -33,7 +33,7 @@
       "@id": "https://artifactflow.app/#website",
       "url": "https://artifactflow.app/",
       "name": "ArtifactFlow",
-      "description": "ArtifactFlow is an open-source, self-hosted library for AI-generated tools and documents. Switch AI providers and keep your links, permissions and version history.",
+      "description": "Find AI-generated tools and documents by the words inside them. One self-hosted library with full-text search and version history across AI providers.",
       "publisher": {
         "@id": "https://artifactflow.app/#organization"
       }
@@ -74,17 +74,78 @@
   <section class="hero home-hero" id="top">
     <div class="shell hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow">Open source · self-hosted</p>
+        <p class="eyebrow">Open source · self-hosted library</p>
         <h1>A home for everything <span>you build with AI.</span></h1>
-        <p class="lede">Keep your tools and documents in one searchable library. Run a calculator, share a report or restore an earlier version. You decide who has access.</p>
+        <p class="lede"><strong>Where did I put that one-pager I made last month?</strong> Full-text search finds saved tools and documents by the words inside them, even if you forget the title.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="/self-hosting/#local">Self-host ArtifactFlow <span aria-hidden="true">→</span></a>
           <a class="button" href="/workflow/">How it works</a>
         </div>
-        <p class="hero-note">You can switch AI providers and keep your artifacts, links and version history.</p>
+        <p class="hero-note">Keep your source, links and version history when you switch AI providers.</p>
       </div>
 
-      <figure class="planner-example">
+      <div class="search-example" id="search" role="group" aria-labelledby="search-examples">
+        <div class="search-choices">
+          <span class="mono" id="search-examples">Example searches</span>
+          <h2>Which words do you remember?</h2>
+          <div class="search-phrases" role="radiogroup" aria-label="Choose a phrase">
+            <label><input type="radio" name="example-query" aria-controls="brief-match" checked>pilot stores</label>
+            <label><input type="radio" name="example-query" aria-controls="calculator-match">annual discount</label>
+            <label><input type="radio" name="example-query" aria-controls="planner-match">planned leave</label>
+          </div>
+        </div>
+        <div class="search-matches" aria-live="polite">
+          <article id="brief-match">
+            <span class="kicker">Markdown · One-pager</span>
+            <h3>Launch brief</h3>
+            <p>Start with six <mark>pilot stores</mark> in May.</p>
+            <a class="text-link" href="/roadmap/#sharing">Sharing options →</a>
+          </article>
+          <article id="calculator-match">
+            <span class="kicker">HTML · Sales</span>
+            <h3>Pricing calculator</h3>
+            <p>Apply the <mark>annual discount</mark> before tax.</p>
+            <a class="text-link" href="/mcp/#example">Check pricing with MCP →</a>
+          </article>
+          <article id="planner-match">
+            <span class="kicker">HTML · Engineering</span>
+            <h3>Sprint capacity planner</h3>
+            <p>Subtract <mark>planned leave</mark> before calculating focus time.</p>
+            <a class="text-link" href="#planner">Try the planner ↓</a>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section workspace-section" id="product">
+    <div class="shell feature-overview" id="features">
+      <h2 class="kicker"><a href="/roadmap/#now">Explore features →</a></h2>
+      <ul class="value-loop">
+        <li>
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v5h5M3.5 9a9 9 0 1 1 0 6M12 7v5l3 2"/></svg>
+          <h3><a href="/workflow/#revise">Version history &amp; rollback</a></h3>
+          <p>Every content edit is versioned. Restore earlier content as a new version.</p>
+        </li>
+        <li>
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m7.7 10.6 7.6-4.2m-7.6 7 7.6 4.2"/></svg>
+          <h3><a href="/security/#external-sharing">Share externally</a></h3>
+          <p>Send a client one page via an expiring or one-time link. Off by default.</p>
+        </li>
+        <li>
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="8" height="11" rx="1.5"/><rect x="14" y="10" width="8" height="11" rx="1.5"/><path d="M6 17v2h5m7-12V5h-5"/></svg>
+          <h3><a href="/roadmap/#relationships">Connect pages</a></h3>
+          <p>Link a calculator to its guide or propose a replacement for review.</p>
+        </li>
+      </ul>
+    </div>
+    <div class="shell hero-grid">
+      <div id="agents">
+        <h2>“Can we account for days off?”</h2>
+        <p>Save a planner from Claude. Ask Codex or another authorized MCP-compatible client to find it, read its guide and add planned leave. Your team keeps the same link.</p>
+        <a class="text-link" href="/mcp/">Explore MCP tools →</a>
+      </div>
+      <figure class="planner-example" id="planner">
         <fieldset class="planner" disabled aria-labelledby="planner-title">
           <div class="planner-head">
             <span class="mono">Example · HTML</span>
@@ -116,20 +177,17 @@
             </div>
           </div>
         </fieldset>
-        <figcaption>Codex added planned leave in v2. Your team keeps the same link.</figcaption>
       </figure>
     </div>
   </section>
 
-  <section class="section workspace-section" id="product">
+  <section class="section gallery workspace-section" id="gallery">
     <div class="shell">
-      <div class="planner-story" id="agents">
+      <div class="planner-story">
         <div>
-          <p class="kicker">Working across AI tools</p>
-          <h2>“Can we account for days off?”</h2>
-          <p>You built the planner with Claude. The HTML is in ArtifactFlow, even if you’ve lost the original chat.</p>
-          <p>Give Codex or another MCP-compatible client access to the page. Ask it to add the slider and save a new version.</p>
-          <a class="text-link" href="/mcp/">Connect an AI client →</a>
+          <h2>Run tools in your browser.</h2>
+          <p>Teammates can open pages without Git or an AI subscription.</p>
+          <a class="text-link" href="/security/">How isolation works →</a>
         </div>
         <figure class="shot">
           <a class="preview-trigger" href="/assets/app-artifact-live.jpg" data-preview-caption="Sprint planner in ArtifactFlow, using sample data." aria-label="Enlarge screenshot of the HTML sprint planner with sliders and a capacity chart in ArtifactFlow">
@@ -137,19 +195,10 @@
               <source type="image/avif" srcset="/assets/app-artifact-live-800.avif 800w, /assets/app-artifact-live-1200.avif 1200w, /assets/app-artifact-live-1600.avif 1600w" sizes="(max-width: 62rem) 92vw, 610px">
               <img src="/assets/app-artifact-live.jpg" srcset="/assets/app-artifact-live-800.jpg 800w, /assets/app-artifact-live-1200.jpg 1200w, /assets/app-artifact-live.jpg 1600w" sizes="(max-width: 62rem) 92vw, 610px" alt="the HTML sprint planner with sliders and a capacity chart in ArtifactFlow" width="1600" height="1000" fetchpriority="high">
             </picture>
-            <span class="preview-hint">View full size</span>
+            <span class="preview-hint">Enlarge</span>
           </a>
           <figcaption>Sprint planner in ArtifactFlow, using sample data.</figcaption>
         </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section gallery workspace-section" id="gallery">
-    <div class="shell">
-      <div class="section-head">
-        <div><p class="kicker">Inside ArtifactFlow</p><h2>Find the right version.</h2></div>
-        <p class="lede">Search inside reports and guides across workspaces. Open the latest version without Git or an AI subscription.</p>
       </div>
       <div class="gallery-grid">
         <figure class="shot">
@@ -158,7 +207,7 @@
               <source type="image/avif" srcset="/assets/app-library-800.avif 800w, /assets/app-library-1200.avif 1200w, /assets/app-library-1600.avif 1600w" sizes="(max-width: 44rem) 92vw, (max-width: 76rem) 46vw, 540px">
               <img src="/assets/app-library.jpg" srcset="/assets/app-library-800.jpg 800w, /assets/app-library-1200.jpg 1200w, /assets/app-library.jpg 1600w" sizes="(max-width: 44rem) 92vw, (max-width: 76rem) 46vw, 540px" alt="the Northstar Labs library with nested workspaces" width="1600" height="1000" loading="lazy">
             </picture>
-            <span class="preview-hint">View full size</span>
+            <span class="preview-hint">Enlarge</span>
           </a>
           <figcaption>Organize pages by project.</figcaption>
         </figure>
@@ -168,7 +217,7 @@
               <source type="image/avif" srcset="/assets/app-markdown-800.avif 800w, /assets/app-markdown-1200.avif 1200w, /assets/app-markdown-1600.avif 1600w" sizes="(max-width: 44rem) 92vw, (max-width: 76rem) 46vw, 540px">
               <img src="/assets/app-markdown.jpg" srcset="/assets/app-markdown-800.jpg 800w, /assets/app-markdown-1200.jpg 1200w, /assets/app-markdown.jpg 1600w" sizes="(max-width: 44rem) 92vw, (max-width: 76rem) 46vw, 540px" alt="a Markdown incident guide with a rendered Mermaid flowchart" width="1600" height="1000" loading="lazy">
             </picture>
-            <span class="preview-hint">View full size</span>
+            <span class="preview-hint">Enlarge</span>
           </a>
           <figcaption>Add Mermaid diagrams to Markdown guides.</figcaption>
         </figure>
@@ -178,7 +227,7 @@
               <source type="image/avif" srcset="/assets/app-quick-navigation-800.avif 800w, /assets/app-quick-navigation-1200.avif 1200w, /assets/app-quick-navigation-1600.avif 1600w" sizes="(max-width: 44rem) 92vw, (max-width: 76rem) 46vw, 540px">
               <img src="/assets/app-quick-navigation.jpg" srcset="/assets/app-quick-navigation-800.jpg 800w, /assets/app-quick-navigation-1200.jpg 1200w, /assets/app-quick-navigation.jpg 1600w" sizes="(max-width: 44rem) 92vw, (max-width: 76rem) 46vw, 540px" alt="quick search finding the release checklist" width="1600" height="1000" loading="lazy">
             </picture>
-            <span class="preview-hint">View full size</span>
+            <span class="preview-hint">Enlarge</span>
           </a>
           <figcaption>Jump to a page with Cmd/Ctrl+K.</figcaption>
         </figure>
@@ -188,12 +237,12 @@
               <source type="image/avif" srcset="/assets/app-dashboard-800.avif 800w, /assets/app-dashboard-1200.avif 1200w, /assets/app-dashboard-1600.avif 1600w" sizes="(max-width: 44rem) 92vw, (max-width: 76rem) 46vw, 540px">
               <img src="/assets/app-dashboard.jpg" srcset="/assets/app-dashboard-800.jpg 800w, /assets/app-dashboard-1200.jpg 1200w, /assets/app-dashboard.jpg 1600w" sizes="(max-width: 44rem) 92vw, (max-width: 76rem) 46vw, 540px" alt="the Engineering workspace with recent pages and favorites" width="1600" height="1000" loading="lazy">
             </picture>
-            <span class="preview-hint">View full size</span>
+            <span class="preview-hint">Enlarge</span>
           </a>
           <figcaption>Reopen recent pages and favorites.</figcaption>
         </figure>
       </div>
-      <p class="format-note">Save PNG and JPEG images, too. The <a href="/roadmap/#documents">default-off PDF, XLSX, and DOCX processors</a> require separate setup.</p>
+      <p class="format-note">Save PNG and JPEG images. <a href="/roadmap/#documents">The default-off PDF, XLSX, and DOCX processors</a> require setup.</p>
     </div>
   </section>
   <dialog class="image-preview" id="image-preview" aria-labelledby="preview-caption">
@@ -212,21 +261,19 @@
   <section class="section workspace-section" id="sharing">
     <div class="shell ownership-grid">
       <div>
-        <p class="kicker">Access and ownership</p>
-        <h2>Who can use your work?</h2>
-        <p>In a shared workspace, use workspace roles and page permissions to control access. See who changed each file and when. Set your own retention limits.</p>
+        <h2>Who can find it?</h2>
+        <p>In a shared workspace, search respects workspace roles and page permissions. You set retention limits.</p>
       </div>
       <div class="questions">
         <details>
           <summary>Can I switch AI providers?</summary>
-          <p>Paste, upload or use MCP to save AI-generated Markdown or self-contained HTML. Another client can retrieve the source.</p>
-          <p>There’s no automatic chat import or support for provider-specific backends. Authorized clients receive what they read.</p>
+          <p>Yes, for saved Markdown and self-contained HTML. Authorized clients receive what they read. There’s no automatic chat import or provider backend.</p>
         </details>
         <details>
           <summary>Can I share outside my team?</summary>
-          <p>External sharing is disabled by default. Once enabled, authorized users can share one page. Links follow updates unless pinned.</p>
+          <p>External sharing is disabled by default. Links follow updates unless an authorized MCP client pins a version.</p>
           <p><strong>Expiring links.</strong> Multiple viewing sessions can start before expiry. Expiry blocks further loads.</p>
-          <p><strong>One-time links.</strong> Allow exactly one successful redemption with no time-based expiry. The established session continues while authorized.</p>
+          <p><strong>One-time links</strong> allow exactly one successful redemption with no time-based expiry. The established session continues while authorized.</p>
           <p>Choose one mode. Both are manually revocable. A link does not verify recipient identity. Revocation cannot retract content already delivered. <a href="/security/#external-sharing">Sharing details</a></p>
         </details>
         <details id="safety">
@@ -239,8 +286,11 @@
 
   <section class="section closing" id="self-host">
     <div class="shell closing-grid">
-      <div><p class="kicker">AGPL-3.0-or-later</p><h2>Try it with your own files.</h2><p class="closing-copy">Start with Docker Compose and GNU Make. Production requires two HTTPS origins, updates and backups.</p></div>
-      <div class="closing-actions"><a class="button button-primary" href="/self-hosting/#local">Self-host ArtifactFlow →</a></div>
+      <div><p class="kicker">AGPL-3.0-or-later</p><h2>Try it locally.</h2><p class="closing-copy">Run locally with Docker Compose. Production requires two HTTPS origins, updates and backups.</p></div>
+      <div class="closing-actions">
+        <a class="button button-primary" href="/self-hosting/#local">Self-host ArtifactFlow →</a>
+        <a class="button" href="https://github.com/Gadsotek/artifactflow-podman">Podman reference deployment ↗</a>
+      </div>
     </div>
   </section>
 </main>
