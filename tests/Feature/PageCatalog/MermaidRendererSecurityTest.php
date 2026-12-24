@@ -64,10 +64,11 @@ final class MermaidRendererSecurityTest extends TestCase
         $this->assertIsArray($dependencies);
         $this->assertSame('13.0.0', $dependencies['mermaid'] ?? null);
         $this->assertSame('13.0.0', $dependencies['@mermaid-js/layout-elk'] ?? null);
-        $this->assertSame('3.5.1', $dependencies['dompurify'] ?? null);
+        $this->assertSame('3.5.2', $dependencies['dompurify'] ?? null);
 
         $overrides = $package['overrides'] ?? null;
         $this->assertIsArray($overrides);
+        $this->assertSame('3.5.2', $overrides['dompurify'] ?? null);
         $this->assertSame('0.12.0', $overrides['elkjs'] ?? null);
 
         $renderer = (string) file_get_contents(base_path('resources/js/mermaid-renderer.js'));
