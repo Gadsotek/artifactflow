@@ -27,6 +27,8 @@ final class PublicSitePositioningTest extends TestCase
         $this->assertIsString($intro);
         $this->assertStringContainsString('one-pager', $intro);
         $this->assertStringContainsStringIgnoringCase('full-text search', $intro);
+        $this->assertStringContainsString('AI agents', $intro);
+        $this->assertStringContainsString('MCP', $intro);
         $this->assertStringContainsString('switch AI providers', $intro);
         $this->assertStringContainsString('version history', $intro);
         $this->assertStringNotContainsString('Claude', $intro);
@@ -108,6 +110,39 @@ final class PublicSitePositioningTest extends TestCase
         foreach (['v1', 'v3', 'retention'] as $required) {
             $this->assertStringContainsString($required, $restore);
         }
+    }
+
+    public function test_feature_overview_leads_with_search_agent_discovery_and_provider_choice(): void
+    {
+        $home = $this->page('site/index.html');
+        $links = $home->query('//*[@id="features"]//h3/a');
+        $this->assertNotFalse($links);
+        $this->assertCount(3, $links);
+        foreach (['#search', '/workflow/#discovery', '/workflow/#reuse'] as $index => $destination) {
+            $link = $links->item($index);
+            $this->assertInstanceOf(DOMElement::class, $link);
+            $this->assertSame($destination, $link->getAttribute('href'));
+        }
+    }
+
+    public function test_workflow_shows_an_agent_finding_existing_work_from_a_question(): void
+    {
+        $workflow = $this->page('site/workflow/index.html');
+        $example = '//*[@id="find"]//figure[@id="discovery"]';
+        $question = $workflow->evaluate("normalize-space({$example}/blockquote)");
+        $this->assertIsString($question);
+        $this->assertStringContainsString('sprint capacity?', $question);
+        $this->assertStringNotContainsString('planner', $question);
+        $this->assertStringNotContainsString('guide', $question);
+        $results = $workflow->evaluate("normalize-space({$example}/ul)");
+        $this->assertIsString($results);
+        foreach (['Sprint capacity planner', 'HTML', 'Sprint capacity calculation guide', 'Markdown'] as $term) {
+            $this->assertStringContainsString($term, $results);
+        }
+        $discovery = $workflow->evaluate('normalize-space(//*[@id="find"])');
+        $this->assertIsString($discovery);
+        $this->assertStringContainsString('search and read', $discovery);
+        $this->assertStringContainsString('42 focused days', $discovery);
     }
 
     public function test_related_pages_and_scoped_mcp_work_are_visible_in_the_feature_overview(): void
@@ -204,6 +239,14 @@ final class PublicSitePositioningTest extends TestCase
             $links = $this->page($path)->evaluate(sprintf('count(//main//a[@href="%s"])', $url));
             $this->assertSame(1.0, $links, $path);
         }
+
+        $home = $this->page('site/index.html');
+        $local = '//*[@id="self-host"]//article[h3="Try locally"]';
+        $team = '//*[@id="self-host"]//article[h3="Deploy for a team"]';
+        $this->assertSame('/self-hosting/#local', $home->evaluate("string({$local}/a/@href)"));
+        $this->assertTrue($home->evaluate("contains({$local}/p, 'Docker Compose')"));
+        $this->assertSame($url, $home->evaluate("string({$team}/a/@href)"));
+        $this->assertTrue($home->evaluate("contains({$team}/p, 'Podman')"));
     }
 
     public function test_workflow_has_a_readable_visual_journey_without_requiring_javascript(): void

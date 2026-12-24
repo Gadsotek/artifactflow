@@ -54,12 +54,11 @@ without recalculating formulas. See the [format contracts](docs/architecture/REA
 
 ## Work across AI clients
 
-> Find the “annual discount” calculator. Check it against the current pricing
-> guide before saving any changes.
+> How does our team calculate sprint capacity?
 
-An [MCP client](https://artifactflow.app/mcp/#example) can search, read source,
-check related pages, organize and update work. You grant access by workspace
-and action. ArtifactFlow rejects stale edits. Clients receive what they read.
+An [MCP client](https://artifactflow.app/workflow/#discovery) can find the planner
+and guide, read sources and save updates. Grant access by workspace and action.
+ArtifactFlow rejects stale edits. Clients receive what they read.
 
 Link complementary pages, flag conflicts or propose replacements for review.
 If you mark a one-pager as derived from a guide, an AI client can tell

@@ -38,8 +38,9 @@
 }
 
 .home-hero .hero-note {
-  max-width: 46ch;
+  max-width: 100%;
   margin-bottom: 0;
+  text-wrap: balance;
 }
 
 .planner-example {
@@ -103,6 +104,7 @@
 }
 
 .search-phrases input {
+  flex: none;
   margin: 0;
   accent-color: #5146e5;
   cursor: pointer;
@@ -342,6 +344,21 @@
   margin-bottom: 0;
 }
 
+.more-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.more-features a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .planner-story {
   display: grid;
   grid-template-columns: 0.8fr 1.2fr;
@@ -384,6 +401,55 @@
   font-size: 0.94rem;
 }
 
+.home-page .closing-grid {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 60rem;
+}
+
+.home-page .closing h2 {
+  max-width: none;
+  margin-bottom: 0;
+}
+
+.setup-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.setup-options article {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid rgba(255, 255, 255, 0.23);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.setup-options svg {
+  margin-bottom: 1.25rem;
+  color: #beb9ff;
+}
+
+.setup-options h3 {
+  font-size: 1.3rem;
+}
+
+.setup-options p {
+  margin-bottom: 1.5rem;
+  color: #d3d3e2;
+}
+
+.setup-options .button {
+  margin-top: auto;
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.setup-options .button:hover,
+.setup-options .button:focus-visible {
+  border-color: currentColor;
+}
+
 @media (max-width: 62rem) {
   .home-page .hero-grid,
   .planner-story {
@@ -405,6 +471,16 @@
   }
 }
 
+@media (max-width: 44rem) {
+  .more-features {
+    flex-direction: column;
+  }
+
+  .setup-options {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 32rem) {
   .home-hero h1 {
     font-size: clamp(1.8rem, 9.1vw, 2.9rem);
@@ -414,6 +490,24 @@
     gap: 0.4rem;
     padding-inline: 0.85rem;
     font-size: 0.78rem;
+  }
+
+  .search-choices {
+    padding-inline: 1rem;
+  }
+
+  .search-phrases {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .search-phrases label {
+    gap: 0.25rem;
+    padding-inline: 0.4rem;
+    border-radius: 0.75rem;
+    font-size: 0.8rem;
+    line-height: 1.2;
   }
 
   .planner-inputs {

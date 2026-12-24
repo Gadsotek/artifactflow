@@ -22,6 +22,9 @@ phrases appear only in the body. Native radio buttons select examples
 without sending queries or connecting to an installation. The public site
 does not search private artifacts.
 
+The workflow page depicts an authorized MCP client finding a saved planner and
+guide from a teammate’s question about sprint capacity. The example is static.
+
 The homepage planner is a fixed first-party example. Its two sample revisions
 illustrate how planned leave affects capacity. Only the local script handles the
 controls. Keep the static calculation readable without JavaScript. Never embed

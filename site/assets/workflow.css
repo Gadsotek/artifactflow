@@ -248,7 +248,6 @@
 
 .journey-steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3rem;
   margin: 0;
   padding: 3rem 0 4rem;
@@ -282,6 +281,100 @@
   margin-top: 1.25rem;
   font-size: 0.75rem;
   font-weight: 600;
+}
+
+#discovery {
+  margin: 0;
+  padding: clamp(1.1rem, 2.5vw, 1.75rem);
+  border: 1px solid var(--violet-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--elevation);
+}
+
+#discovery blockquote {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.discovery-query {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 1.25rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.discovery-query svg {
+  flex: none;
+}
+
+#discovery ul {
+  margin: 0 0 1rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--paper);
+  list-style: none;
+}
+
+#discovery li {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  align-items: baseline;
+  padding-block: 0.7rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+#discovery li + li {
+  border-top: 1px solid var(--line);
+}
+
+#discovery li span {
+  color: var(--accent-dark);
+  font: 0.75rem var(--mono);
+}
+
+#discovery p:last-child {
+  margin-bottom: 0;
+  font-size: 0.95rem;
+}
+
+@media (min-width: 761px) {
+  .journey-steps {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .journey-steps > li {
+    grid-column: span 2;
+  }
+
+  .journey-steps > li:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+
+  #find {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    column-gap: 3rem;
+    align-content: center;
+    padding-block: 3rem;
+    border-block: 1px solid var(--line);
+  }
+
+  #find .journey-step-number {
+    align-self: end;
+    margin-bottom: 0;
+  }
+
+  #discovery {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+  }
 }
 
 .journey-details {
@@ -401,10 +494,14 @@
     padding-block: 2rem;
   }
 
-  .journey-steps li {
+  .journey-steps > li {
     display: grid;
     grid-template-columns: 2rem 1fr;
     gap: 1rem;
+  }
+
+  #discovery {
+    grid-column: 1 / -1;
   }
 
   .journey-details {

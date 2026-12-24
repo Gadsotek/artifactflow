@@ -286,14 +286,14 @@ final class PublicSiteSeoTest extends TestCase
 
             if ($relativePath === 'site/index.html') {
                 $this->assertSame(
-                    '/assets/home.css?v=20261218-2',
+                    '/assets/home.css?v=20261224-1',
                     $this->singleAttribute($xpath, '//link[@rel="stylesheet"][2]', 'href', $relativePath),
                 );
             }
 
             if ($relativePath === 'site/workflow/index.html') {
                 $this->assertSame(
-                    '/assets/workflow.css?v=20260908-2',
+                    '/assets/workflow.css?v=20261223-1',
                     $this->singleAttribute($xpath, '//link[@rel="stylesheet"][2]', 'href', $relativePath),
                 );
             }
