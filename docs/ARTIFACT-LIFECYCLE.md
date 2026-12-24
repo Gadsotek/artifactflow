@@ -17,7 +17,9 @@ Illustrative example, not evidence of verified adoption:
 5. Revisions append retained versions under the same artifact identity.
 6. An authorized MCP client retrieves the source and saves a subsequent revision.
 
-Valid external shares follow the current version, not a historical snapshot.
+External links follow the current version by default. An authorized MCP
+client can pin a retained version when creating a link. If retention removes
+that version, the pinned link becomes unavailable.
 Expiring links allow multiple sessions until expiry. One-time links allow one
 successful explicit redemption with no time expiry; the established session
 continues while authorized. Both are manually revocable. A bearer link does not

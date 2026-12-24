@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Connect Claude, Codex and other MCP clients | ArtifactFlow</title>
-<meta name="description" content="Give an AI client access to selected workspaces. Search for a page, retrieve its source and save a new version while your team keeps the same link.">
+<meta name="description" content="Connect Claude, Codex or another MCP client. Search inside saved work, check related pages, update a tool and restore earlier versions with scoped access.">
 <link rel="canonical" href="https://artifactflow.app/mcp/">
 <meta property="og:title" content="Connect Claude, Codex and other MCP clients | ArtifactFlow">
-<meta property="og:description" content="Give an AI client access to selected workspaces. Search for a page, retrieve its source and save a new version while your team keeps the same link.">
+<meta property="og:description" content="Connect Claude, Codex or another MCP client. Search inside saved work, check related pages, update a tool and restore earlier versions with scoped access.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://artifactflow.app/mcp/">
 <meta property="og:site_name" content="ArtifactFlow">
@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Connect Claude, Codex and other MCP clients | ArtifactFlow">
-<meta name="twitter:description" content="Give an AI client access to selected workspaces. Search for a page, retrieve its source and save a new version while your team keeps the same link.">
+<meta name="twitter:description" content="Connect Claude, Codex or another MCP client. Search inside saved work, check related pages, update a tool and restore earlier versions with scoped access.">
 <meta name="twitter:image" content="https://artifactflow.app/assets/artifactflow-social.png?v=20261213-2">
 <meta name="twitter:image:alt" content="A home for everything you build with AI. The ArtifactFlow library shows a team’s tools and documents.">
 <meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)" data-theme-color="light">
@@ -28,7 +28,7 @@
   "@context": "https://schema.org",
   "@type": "WebPage",
   "name": "Connect Claude, Codex and other MCP clients | ArtifactFlow",
-  "description": "Give an AI client access to selected workspaces. Search for a page, retrieve its source and save a new version while your team keeps the same link.",
+  "description": "Connect Claude, Codex or another MCP client. Search inside saved work, check related pages, update a tool and restore earlier versions with scoped access.",
   "url": "https://artifactflow.app/mcp/",
   "isPartOf": {
     "@id": "https://artifactflow.app/#website"
@@ -58,11 +58,11 @@
   <header class="detail-hero">
     <div class="shell">
       <p class="eyebrow">Model Context Protocol</p>
-      <h1>Edit the same file with different AI tools.</h1>
-      <p class="lede">Save a planner with Claude. Let Codex read the HTML and update the same page. You choose the workspaces and actions each client can access.</p>
+      <h1>Pick up where another AI left off.</h1>
+      <p class="lede">You built a calculator in Claude. Months later, Codex can find it by a label, check the pricing guide and update the same page. You choose which workspaces and actions each client can access.</p>
       <div class="detail-actions">
-        <a class="button button-primary" href="https://github.com/Gadsotek/artifactflow/blob/main/docs/operations/mcp.md">MCP operations guide ↗</a>
-        <a class="button" href="https://github.com/Gadsotek/artifactflow">Get the source ↗</a>
+        <a class="button button-primary" href="#example">See the workflow ↓</a>
+        <a class="button" href="https://github.com/Gadsotek/artifactflow/blob/main/docs/operations/mcp.md">MCP setup guide ↗</a>
       </div>
     </div>
   </header>
@@ -70,6 +70,32 @@
   <article class="section">
     <div class="article-shell article-grid">
       <div class="article-content">
+        <section id="example">
+          <p class="kicker">Example request</p>
+          <h2>“Does our calculator still use the right discount?”</h2>
+          <div class="callout">
+            <strong>Try asking your connected AI client</strong>
+            <p>Find the calculator with “annual discount” in it. Check the current pricing guide and show me the rule you used. If the calculator is out of date, show me the change before saving. Keep the link Sales already uses.</p>
+          </div>
+          <ol class="flow-steps">
+            <li><strong>Find the tool.</strong> The client can search the text inside saved HTML and read the matching page. It can check <a href="/roadmap/#relationships">page relationships</a> and use <code>find_related</code> to suggest other relevant pages.</li>
+            <li><strong>Check the guide.</strong> Say the calculator links to last year’s guide. The client can follow a confirmed replacement to the current policy. With <code>include_superseded</code> set to false, search skips old pages only when the client can see a confirmed replacement. Proposals awaiting review stay visible.</li>
+            <li><strong>Show the impact.</strong> Suppose the guide says 15% and the calculator still uses 10%. On a $1,200 plan, the customer should pay $1,020 before tax instead of $1,080. With optional passage search enabled, the client can cite the relevant paragraph in the exact retained version of the guide.</li>
+            <li><strong>Save a revision.</strong> With <code>mcp:update</code>, the client can save the revised calculator on its existing page. If a teammate edited the calculator after the client read it, ArtifactFlow rejects the stale write. The client must read the latest version before trying again.</li>
+          </ol>
+          <p>The request for approval goes to your AI client. ArtifactFlow enforces permissions and version checks. For a read-only review, grant just <code>mcp:search</code> and <code>mcp:read</code>.</p>
+          <div class="split-cards">
+            <article class="split-card">
+              <h3>“What else depends on this guide?”</h3>
+              <p>With <code>mcp:organize</code>, a client can record that a sales one-pager was derived from the guide. When the client reads the one-pager, <code>source_changed</code> shows whether the guide has changed since that relationship was recorded.</p>
+            </article>
+            <article class="split-card">
+              <h3>“Can we go back to yesterday’s calculator?”</h3>
+              <p>Use <code>list_versions</code> to find the retained revision. With <code>mcp:update</code>, the client can restore it using <code>revert</code> and the calculator’s current <code>base_version_uid</code>. The restored content becomes a new version at the same link.</p>
+            </article>
+          </div>
+        </section>
+
         <section id="role">
           <h2>Start with read access</h2>
           <p>In <strong>AI connections</strong>, create a token for one workspace. Grant <code>mcp:search</code> and <code>mcp:read</code>. Connect your client and ask it to find a page and explain how it works. The client receives the content it reads.</p>
@@ -179,7 +205,7 @@
             <li><strong><code>list_versions</code></strong>Lists retained versions available to an authorized reader. Use a version UID to read or restore it.</li>
             <li><strong><code>update</code>, <code>update_description</code>, and <code>revert</code></strong>Append a version from a fresh base, revise only searchable description metadata, or revert without overwriting history.</li>
             <li><strong><code>replace_image</code>, <code>replace_pdf</code>, <code>replace_xlsx</code>, and <code>replace_docx</code></strong>Append a processed binary version from a fresh base under <code>mcp:update</code> plus <code>mcp:upload</code>; neither Office original nor the DOCX PDF derivative is returned.</li>
-            <li><strong><code>find_related</code> and <code>review_relation</code></strong>Find related pages. Review of proposed replacements through MCP requires explicit enablement and is limited to eligible proposals from the same token.</li>
+            <li><strong><code>find_related</code> and <code>review_relation</code></strong>Find related pages. With <code>mcp:organize</code>, declare relationships on create, update or organize. Replacements normally go to the browser’s review queue. MCP review is off by default and limited to the proposing token when its owner owns and can edit both pages.</li>
             <li><strong><code>create_external_share</code></strong>External sharing is disabled by default. When allowed, create an expiring or one-time link to an owned, editable page. Supply a retained <code>version_uid</code> to pin the link or omit it to follow updates. <a href="/security/#external-sharing">Sharing rules</a></li>
             <li><strong><code>list_external_shares</code> and <code>revoke_external_share</code></strong>List share metadata or revoke a link on an owned, editable page. The secret is returned only at creation.</li>
             <li><strong><code>archive_page</code> and <code>delete_page</code></strong>Archive or restore an owned, editable page with confirmation. Permanent deletion needs a separate scope and a workspace administrator’s approval in the browser.</li>
@@ -267,7 +293,8 @@ export MCP_TOKEN="&lt;token-shown-once&gt;"
 
       <aside class="detail-aside" aria-label="On this page">
         <strong>On this page</strong>
-        <a href="#role">What the server does</a>
+        <a href="#example">Pricing example</a>
+        <a href="#role">Read access</a>
         <a href="#session">Real MCP session</a>
         <a href="#tools">Current tools</a>
         <a href="#provenance">AI provenance</a>

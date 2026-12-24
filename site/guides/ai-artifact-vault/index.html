@@ -71,7 +71,8 @@
         <section id="problem">
           <p class="kicker">Example</p>
           <h2>Which incident guide should the on-call engineer follow?</h2>
-          <p>You drafted the first guide in Claude. Another engineer corrected the escalation steps and added a diagram. A month later, the person handling an incident needs the current instructions. They can open the bookmarked page without tracking down either author or reading the original chat.</p>
+          <p>You drafted the first guide in Claude. Another engineer corrected the escalation steps and added a diagram. A month later, the on-call engineer remembers the words <code>triage impact</code>. Full-text search can find that step inside the guide, even if they never saw the original chat.</p>
+          <p>The team can also open its original bookmark to read the current instructions.</p>
         </section>
 
         <section id="properties">
@@ -81,7 +82,7 @@
             <li><strong>Stable identity</strong>One artifact keeps the same record even as its title, description, tags, lifecycle state, or content changes.</li>
             <li><strong>Source files</strong>Keep editable Markdown and HTML source. Image uploads retain only the re-encoded pixels.</li>
             <li><strong>Immutable content versions</strong>Each retained content change creates a new revision instead of silently overwriting history.</li>
-            <li><strong>Search and ownership</strong>Search for the page by title, content or tag and see who owns it.</li>
+            <li><strong>Search and ownership</strong>Find a page by its title, tags or indexed content and see who owns it. A search for <code>pilot stores</code> can turn up a one-pager titled <em>Launch brief</em>.</li>
             <li><strong>Permissions and audit</strong>Permissions control access. Audit entries record important changes.</li>
             <li><strong>Previews</strong>Markdown, executable HTML, images, and opt-in documents need different preview and processing boundaries.</li>
           </ul>
@@ -91,6 +92,7 @@
           <p class="kicker">Identity and change</p>
           <h2>What counts as a new version?</h2>
           <p>Correcting the escalation steps adds a version. Retagging the guide changes its metadata. Restoring an older guide copies its content into a new version, so you can still inspect the intervening edits within retention limits.</p>
+          <p>The same pattern works for a monthly report. Save June’s figures as a new version on the same page. Search finds text from the current report. To check the figures you presented in May, open the retained May version in the page history.</p>
           <div class="callout">
             <strong>How version history works</strong>
             <p>The repository's <a href="https://github.com/Gadsotek/artifactflow/blob/main/docs/ARTIFACT-LIFECYCLE.md">artifact lifecycle document</a> explains what changes when you edit, restore or archive a page.</p>

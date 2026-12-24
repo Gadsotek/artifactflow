@@ -2,9 +2,12 @@
 
 Static site for ArtifactFlow, an open-source, self-hosted workspace for AI-generated
 tools and documents. The homepage, README and social card share the headline
-“A home for everything you build with AI.” Describe the searchable artifact
-library in provider-neutral terms. Use named tools in examples that show how
-people can switch clients and keep their source, permissions and history.
+“A home for everything you build with AI.” Lead with finding a saved tool or
+document by words inside it, even when the title and original chat are forgotten.
+Use named tools in examples that show how people can switch clients and keep
+their source, permissions and history. The feature overview links to rollback,
+external sharing and page relationships. A restore appends a content version.
+Connecting two pages keeps their histories separate. Replacement needs review.
 Generation and provider-specific runtimes stay outside ArtifactFlow.
 
 The site ships separately from the application. Each route is an `index.html`.
@@ -14,13 +17,22 @@ local theme control before rendering. Only the homepage and MCP reference load
 `assets/site.js`. Keep content readable without JavaScript and serve all runtime
 assets locally.
 
+The homepage search examples pair fixed phrases with sample passages. The
+phrases appear only in the body. Native radio buttons select examples
+without sending queries or connecting to an installation. The public site
+does not search private artifacts.
+
+The workflow page depicts an authorized MCP client finding a saved planner and
+guide from a teammate’s question about sprint capacity. The example is static.
+
 The homepage planner is a fixed first-party example. Its two sample revisions
 illustrate how planned leave affects capacity. Only the local script handles the
 controls. Keep the static calculation readable without JavaScript. Never embed
 uploaded HTML or connect the example to an AI service or an installation.
 
 Follow the [external sharing contract](../docs/architecture/external-sharing.md).
-Sharing is off by default. A link can follow changes or pin a retained revision.
+Sharing is off by default. Browser links follow changes. An authorized MCP
+client can also pin a retained revision when creating a link.
 Choose either expiring or one-time access. One-time allows one successful
 redemption with no time limit. Its established session continues while authorized.
 Both modes are revocable. Possession does not verify identity, and revocation
