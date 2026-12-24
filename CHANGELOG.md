@@ -4,6 +4,49 @@ All notable changes to ArtifactFlow will be documented here.
 
 Review each release's upgrade notes before updating an installation.
 
+## v1.1.3 — 2026-12-24
+
+This security maintenance release updates Markdown and Mermaid rendering, the
+reviewed MCP bridge, and the public documentation.
+
+### Security and maintenance
+
+- Update League CommonMark to 2.11.2, including the fix flagged by the nightly
+  dependency audit, and Laravel to 13.49.0.
+  [CommonMark audit fix](https://github.com/Gadsotek/artifactflow/commit/6952502e516c5a2dd65610953bc15c900c5890ec) ·
+  [#327](https://github.com/Gadsotek/artifactflow/pull/327)
+- Upgrade to Mermaid 13.0.0 with its stricter security mode. ArtifactFlow keeps
+  HTML and image labels disabled and sanitizes rendered SVG with DOMPurify 3.5.2.
+  [#324](https://github.com/Gadsotek/artifactflow/pull/324) ·
+  [#331](https://github.com/Gadsotek/artifactflow/pull/331)
+
+### Changed
+
+- Update the reviewed bridge to `mcp-remote` 0.19.0 and the separately
+  distributed Claude Desktop extension to 1.0.17. The bridge now uses Node's
+  HTTP server for its OAuth callback and drops Express, qs, and proxy-addr.
+  [Bridge review](docs/operations/mcp-bridge.md#reviewed-version-0190) ·
+  [#326](https://github.com/Gadsotek/artifactflow/pull/326)
+- Refresh the website and README to show how full-text search and related
+  pages help people and MCP clients find and reuse saved artifacts.
+  [#330](https://github.com/Gadsotek/artifactflow/pull/330)
+- Update Vite to 8.4.5 and Playwright to 1.66.1. Improve Firefox browser
+  coverage of keyboard input in the saved artifact editor.
+  [#325](https://github.com/Gadsotek/artifactflow/pull/325) ·
+  [#331](https://github.com/Gadsotek/artifactflow/pull/331)
+
+### Upgrade from v1.1.2
+
+- Back up the database and private artifact storage. Update the application,
+  artifact host, worker, scheduler, and each enabled processor together using
+  the verified release digests. Source-based deployments should rebuild the
+  runtime images and frontend assets. The v1.1.2 database schema and environment
+  settings are compatible with this release.
+  [Production operations guide](docs/operations/production.md)
+- Re-run `./scripts/connect-mcp.sh` to select the updated bridge. If you
+  distribute the Claude Desktop extension, build version 1.0.17 for users to
+  install separately. [Claude Desktop setup](docs/operations/mcp-desktop.md)
+
 ## v1.1.2 — 2026-12-18
 
 This security maintenance release refreshes the container runtimes and locked
