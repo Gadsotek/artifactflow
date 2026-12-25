@@ -47,6 +47,9 @@ function createConfirmationDialog() {
   dialog.setAttribute('aria-labelledby', 'xlsx-external-link-dialog-title');
   dialog.dataset.xlsxExternalLinkDialog = '';
 
+  const panel = document.createElement('div');
+  panel.className = 'artifactflow-editor-dialog-panel';
+
   const header = document.createElement('div');
   header.className = 'af-dialog-header';
   const headingGroup = document.createElement('div');
@@ -82,7 +85,8 @@ function createConfirmationDialog() {
   open.textContent = 'Open external link';
   actions.append(cancel, open);
   body.append(warning, destination, actions);
-  dialog.append(header, body);
+  panel.append(header, body);
+  dialog.append(panel);
 
   const clear = () => {
     destination.textContent = '';
