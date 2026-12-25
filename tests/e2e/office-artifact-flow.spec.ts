@@ -101,10 +101,7 @@ function buildEmf(): Buffer {
   return emf;
 }
 
-function buildXlsx(
-  marker: string,
-  linkTarget = `https://example.com/artifactflow-${marker}`,
-): Buffer {
+function buildXlsx(marker: string, linkTarget: string): Buffer {
   const packageRelationships = 'http://schemas.openxmlformats.org/package/2006/relationships';
   const workbookRelationships =
     'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -405,7 +402,8 @@ test('XLSX and Word uploads are searchable, isolated, previewable, and exactly d
   const password = `af${randomUUID().replaceAll('-', '')}`;
   const xlsxTitle = `Excel artifact ${suffix}`;
   const xlsxMarker = `ExcelMarker${suffix}`;
-  const xlsx = buildXlsx(xlsxMarker);
+  const xlsxLinkTarget = `https://example.com/artifactflow-${xlsxMarker}?detail=${'x'.repeat(7000)}`;
+  const xlsx = buildXlsx(xlsxMarker, xlsxLinkTarget);
   const rejectedXlsx = buildXlsx(`RejectedExcelMarker${suffix}`, 'mailto://example.com/person');
   const docxTitle = `Word artifact ${suffix}`;
   const docxMarker = `WordMarker${suffix}`;
@@ -468,22 +466,32 @@ test('XLSX and Word uploads are searchable, isolated, previewable, and exactly d
   await expect(xlsxViewer.getByText('Summary', { exact: true })).toBeVisible();
   const xlsxLink = xlsxViewer.getByRole('button', { name: xlsxMarker });
   const pageCount = page.context().pages().length;
+  const originalViewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
   await xlsxLink.click();
   expect(page.context().pages()).toHaveLength(pageCount);
   const linkDialog = page.getByRole('dialog', { name: 'Open external workbook link?' });
   await expect(linkDialog).toBeVisible();
-  await expect(
-    linkDialog.getByText(`https://example.com/artifactflow-${xlsxMarker}`),
-  ).toBeVisible();
+  await expect(linkDialog.getByText(xlsxLinkTarget, { exact: true })).toBeVisible();
   const confirmedLink = linkDialog.getByRole('link', { name: 'Open external link' });
-  await expect(confirmedLink).toHaveAttribute(
-    'href',
-    `https://example.com/artifactflow-${xlsxMarker}`,
-  );
+  await expect(confirmedLink).toHaveAttribute('href', xlsxLinkTarget);
   await expect(confirmedLink).toHaveAttribute('target', '_blank');
   await expect(confirmedLink).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(confirmedLink).toHaveAttribute('referrerpolicy', 'no-referrer');
-  await linkDialog.getByRole('button', { name: 'Cancel' }).click();
+  const scrollBody = linkDialog.locator('.af-dialog-scroll');
+  const scrolled = await scrollBody.evaluate((body) => {
+    body.scrollTop = 0;
+    body.scrollTop = body.scrollHeight;
+    return body.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+  const cancelButton = linkDialog.getByRole('button', { name: 'Cancel' });
+  await expect(cancelButton).toBeInViewport({ ratio: 1 });
+  await expect(confirmedLink).toBeInViewport({ ratio: 1 });
+  await cancelButton.click();
+  if (originalViewport !== null) {
+    await page.setViewportSize(originalViewport);
+  }
   await expect(xlsxViewer.getByRole('button', { name: '1200' })).toBeVisible();
 
   await page.emulateMedia({ colorScheme: 'dark' });
