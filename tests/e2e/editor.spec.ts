@@ -230,6 +230,14 @@ async function loadEditorFixture(
   await expect(page.locator('[data-content-editor]')).toHaveAttribute('data-editor-ready', 'true');
 }
 
+test('dark source editor uses dark line-number gutter colors', async ({ page }) => {
+  await loadEditorFixture(page, 'html');
+
+  const gutters = page.locator('.cm-gutters');
+  await expect(gutters).toHaveCSS('background-color', 'rgb(9, 9, 11)');
+  await expect(gutters).toHaveCSS('color', 'rgb(161, 161, 170)');
+});
+
 test('dark variants follow the resolved theme class instead of the operating system alone', async ({
   page,
 }) => {

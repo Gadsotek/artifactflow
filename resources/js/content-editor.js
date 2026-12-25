@@ -210,10 +210,11 @@ async function initialiseSourceEditor(form, textarea, mount, language, status, c
       ...cspNonceExtension(),
       languageCompartment.of(editorLanguage),
       EditorView.lineWrapping,
-      editorTheme,
+      // CodeMirror gives earlier theme extensions precedence over later ones.
       ...(document.documentElement.classList.contains('dark')
         ? [darkEditorTheme, syntaxHighlighting(darkHighlightStyle)]
         : [syntaxHighlighting(lightHighlightStyle)]),
+      editorTheme,
       keymap.of([
         {
           key: 'Mod-s',
