@@ -4,6 +4,36 @@ All notable changes to ArtifactFlow will be documented here.
 
 Review each release's upgrade notes before updating an installation.
 
+## v1.1.4 — 2026-12-25
+
+This patch release fixes editor and workbook link dialogs and updates dependencies.
+
+### Fixed
+
+- Keep Save new version, Copy draft, and Open current version visible in the
+  HTML and Markdown edit dialogs. The HTML editor now scrolls all the way to
+  Upload replacement. Line numbers use the dark palette in dark mode.
+  [#336](https://github.com/Gadsotek/artifactflow/pull/336)
+- Let users scroll through long Excel link destinations and reach both actions
+  in the confirmation dialog on narrow screens.
+  [#337](https://github.com/Gadsotek/artifactflow/pull/337)
+
+### Maintenance
+
+- Update League CommonMark to 2.11.4 and the Resend PHP client to 1.22.0.
+  [#333](https://github.com/Gadsotek/artifactflow/pull/333)
+- Update the development-only globals package to 17.15.1.
+  [#334](https://github.com/Gadsotek/artifactflow/pull/334)
+
+### Upgrade from v1.1.3
+
+- Back up the database and private artifact storage. Update the application,
+  artifact host, worker, scheduler, and each enabled processor using the
+  verified release digests. Source-based deployments should rebuild the runtime
+  images and frontend assets. The v1.1.3 database schema and environment
+  settings are compatible with this release.
+  [Production operations guide](docs/operations/production.md)
+
 ## v1.1.3 — 2026-12-24
 
 This security maintenance release updates Markdown and Mermaid rendering, the
