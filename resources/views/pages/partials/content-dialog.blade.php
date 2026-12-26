@@ -27,6 +27,32 @@
                     <span data-page-presence-editing-warning-status></span>
                 </div>
             @endif
+
+            @if ($page->type === PageType::HtmlArtifact)
+                <form
+                    class="mb-4 grid gap-4 border-b border-zinc-200 pb-4 sm:grid-cols-[1fr_auto] sm:items-end dark:border-zinc-800"
+                    method="POST"
+                    action="{{ route('pages.versions.store', $page) }}"
+                    enctype="multipart/form-data"
+                >
+                    @csrf
+                    <input name="mode" type="hidden" value="upload">
+                    <input name="base_version_uid" type="hidden" value="{{ $baseVersionUid }}">
+                    <div class="grid min-w-0 items-end gap-4 md:grid-cols-2">
+                        <label class="block min-w-0">
+                            <span class="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Replace from HTML file</span>
+                            <span class="mt-1 block text-xs text-zinc-500">Upload one self-contained <code>.html</code> file to create a new version.</span>
+                            <input
+                                class="mt-3 block w-full text-sm text-zinc-700 file:mr-4 file:rounded-md file:border-0 file:bg-zinc-900 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white dark:text-zinc-300 dark:file:bg-zinc-100 dark:file:text-zinc-950"
+                                name="html_file" type="file" accept=".html,text/html" required
+                            >
+                        </label>
+                        @include('pages.partials.change-summary-field')
+                    </div>
+                    <button class="af-secondary-button" type="submit">Upload replacement</button>
+                </form>
+            @endif
+
             <form
                 class="space-y-4"
                 method="POST"
@@ -89,23 +115,6 @@
                     </div>
                 </div>
             </form>
-
-            @if ($page->type === PageType::HtmlArtifact)
-                <form class="mt-6 space-y-4 border-t border-zinc-200 pt-5 dark:border-zinc-800" method="POST" action="{{ route('pages.versions.store', $page) }}" enctype="multipart/form-data">
-                    @csrf
-                    <input name="mode" type="hidden" value="upload">
-                    <input name="base_version_uid" type="hidden" value="{{ $baseVersionUid }}">
-                    @include('pages.partials.change-summary-field')
-                    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-                        <label class="block">
-                            <span class="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Replace from HTML file</span>
-                            <span class="mt-1 block text-xs text-zinc-500">Upload one self-contained <code>.html</code> file to create a new version.</span>
-                            <input class="mt-3 block w-full text-sm" name="html_file" type="file" accept=".html,text/html" required>
-                        </label>
-                        <button class="af-secondary-button" type="submit">Upload replacement</button>
-                    </div>
-                </form>
-            @endif
         </div>
     </div>
 </dialog>

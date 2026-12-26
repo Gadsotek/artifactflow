@@ -531,7 +531,12 @@ final class PageVersioningHttpTest extends TestCase
             ->assertSee('data-editor-dialog', false)
             ->assertSee('id="html-source-editor"', false)
             ->assertSee('data-close-editor-dialog', false)
-            ->assertSee('Replace from HTML file')
+            ->assertSeeInOrder([
+                'Replace from HTML file',
+                'name="html_file"',
+                'Upload replacement',
+                'data-content-editor',
+            ], false)
             ->assertSee('data-editor-language="html"', false)
             ->assertSee('data-editor-capabilities="line-numbers syntax-highlighting"', false)
             ->assertSee('data-source-editor-mount', false)
