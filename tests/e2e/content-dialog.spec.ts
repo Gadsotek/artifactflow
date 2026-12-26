@@ -71,12 +71,12 @@ for (const format of ['HTML', 'Markdown'] as const) {
         });
 
         if (format === 'HTML') {
-          await dialog.locator('.af-dialog-scroll').evaluate((body) => {
-            body.scrollTop = body.scrollHeight;
-          });
+          await expect(dialog.getByLabel('Replace from HTML file')).toBeInViewport({ ratio: 1 });
           await expect(dialog.getByRole('button', { name: 'Upload replacement' })).toBeInViewport({
             ratio: 1,
           });
+        } else {
+          await expect(dialog.getByLabel('Replace from HTML file')).toHaveCount(0);
         }
 
         await dialog.getByRole('button', { name: 'Close content editor' }).click();
