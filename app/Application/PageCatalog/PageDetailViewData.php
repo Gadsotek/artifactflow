@@ -63,6 +63,7 @@ final readonly class PageDetailViewData
      *     contentEditorLabel: string,
      *     externalShareInventory: ExternalShareInventoryPage,
      *     externalShareMaxExpiryHours: int,
+     *     externalShareVersionLabels: array<string, string>,
      *     externalSharingUnavailableReason: string|null,
      *     metadataCategories: list<Category>,
      *     metadataOwners: list<User>,
@@ -115,6 +116,7 @@ final readonly class PageDetailViewData
         $pdfEnabled = $this->pdfProcessorConfiguration->enabled();
         $xlsxEnabled = $this->xlsxProcessorConfiguration->enabled();
         $docxEnabled = $this->docxProcessorConfiguration->enabled() && $pdfEnabled;
+        $versions = $this->versionsFor($page);
 
         return [
             'artifactPreviewUrl' => $content->artifactPreviewUrl,
@@ -152,6 +154,7 @@ final readonly class PageDetailViewData
                 ? $this->externalShares->forPage($actor, $page->uid)
                 : new ExternalShareInventoryPage([], false),
             'externalShareMaxExpiryHours' => $externalSharingPolicy->maxExpiryHours,
+            'externalShareVersionLabels' => $canManageAccess ? $this->shareVersionLabels($versions) : [],
             'externalSharingUnavailableReason' => match (true) {
                 !$externalSharingPolicy->enabled => 'External sharing is disabled for this installation. A System Admin can enable it in installation settings.',
                 $page->status === PageStatus::Archived => 'Archived pages cannot be shared externally.',
@@ -192,9 +195,23 @@ final readonly class PageDetailViewData
             'sourcePreview' => $content->sourcePreview,
             'tags' => $tags,
             'version' => $content->version,
-            'versions' => $this->versionsFor($page),
+            'versions' => $versions,
             'workspace' => Workspace::query()->find($page->workspace_uid),
         ];
+    }
+
+    /**
+     * @param list<PageVersion> $versions
+     * @return array<string, string>
+     */
+    private function shareVersionLabels(array $versions): array
+    {
+        $labels = ['' => 'Follows latest version'];
+        foreach ($versions as $version) {
+            $labels[$version->uid] = 'Pinned to version ' . $version->version_number;
+        }
+
+        return $labels;
     }
 
     /**

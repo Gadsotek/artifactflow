@@ -19,6 +19,7 @@ final class CreateExternalShareRequest extends AppFormRequest
         $expiring = $this->input('mode') === ExternalShareMode::ExpiresAt->value;
 
         return [
+            'version_uid' => ['sometimes', 'required', 'string', 'ulid'],
             'mode' => [
                 'required',
                 'string',
@@ -31,6 +32,11 @@ final class CreateExternalShareRequest extends AppFormRequest
                 'after:now',
             ],
         ];
+    }
+
+    public function versionUid(): ?string
+    {
+        return $this->has('version_uid') ? $this->string('version_uid')->toString() : null;
     }
 
     public function mode(): ExternalShareMode

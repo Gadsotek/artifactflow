@@ -31,8 +31,8 @@ controls. Keep the static calculation readable without JavaScript. Never embed
 uploaded HTML or connect the example to an AI service or an installation.
 
 Follow the [external sharing contract](../docs/architecture/external-sharing.md).
-Sharing is off by default. Browser links follow changes. An authorized MCP
-client can also pin a retained revision when creating a link.
+Sharing is off by default. Links follow changes unless the creator pins a
+retained version in the browser or through MCP.
 Choose either expiring or one-time access. One-time allows one successful
 redemption with no time limit. Its established session continues while authorized.
 Both modes are revocable. Possession does not verify identity, and revocation

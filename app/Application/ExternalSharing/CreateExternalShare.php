@@ -17,6 +17,7 @@ use App\Application\PageCatalog\XlsxProcessorConfiguration;
 use App\Domain\DomainRuleViolation;
 use App\Domain\Events\DomainEventType;
 use App\Domain\ExternalSharing\ExternalShareMode;
+use App\Domain\ExternalSharing\UnavailableExternalShareVersion;
 use App\Domain\PageCatalog\PageStatus;
 use App\Domain\PageCatalog\PageType;
 use App\Models\ExternalShare;
@@ -113,7 +114,7 @@ final readonly class CreateExternalShare
                 throw new DomainRuleViolation('Archived pages cannot be shared externally.');
             }
             if ($command->versionUid !== null && !$page->versions()->whereKey($command->versionUid)->exists()) {
-                throw new DomainRuleViolation('The selected share version is unavailable.');
+                throw new UnavailableExternalShareVersion('The selected share version is unavailable.');
             }
 
             if ($page->type === PageType::Pdf && !$this->pdfConfiguration->enabled()) {

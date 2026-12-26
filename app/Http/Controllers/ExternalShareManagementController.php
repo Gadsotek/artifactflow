@@ -10,6 +10,7 @@ use App\Application\ExternalSharing\ExternalShareUrl;
 use App\Application\ExternalSharing\RevokeExternalShare;
 use App\Application\ExternalSharing\RevokeExternalShareCommand;
 use App\Domain\DomainRuleViolation;
+use App\Domain\ExternalSharing\UnavailableExternalShareVersion;
 use App\Http\Controllers\Concerns\ResolvesAuthenticatedUser;
 use App\Http\Requests\PageCatalog\CreateExternalShareRequest;
 use App\Models\Page;
@@ -35,11 +36,14 @@ final class ExternalShareManagementController
                 pageUid: $page->uid,
                 mode: $request->mode(),
                 expiresAt: $request->expiresAt(),
+                versionUid: $request->versionUid(),
             ));
         } catch (DomainRuleViolation $exception) {
-            $field = str_contains(strtolower($exception->getMessage()), 'expir')
-                ? 'expires_at'
-                : 'external_share';
+            $field = match (true) {
+                $exception instanceof UnavailableExternalShareVersion => 'version_uid',
+                str_contains(strtolower($exception->getMessage()), 'expir') => 'expires_at',
+                default => 'external_share',
+            };
 
             throw ValidationException::withMessages([
                 $field => $exception->getMessage(),
@@ -52,6 +56,7 @@ final class ExternalShareManagementController
                 'share' => [
                     'uid' => $issued->share->uid,
                     'mode' => $issued->share->mode->value,
+                    'pinned_version_uid' => $issued->share->pinned_version_uid,
                     'status' => 'active',
                     'expires_at' => $issued->share->expires_at?->toISOString(),
                     'created_at' => $issued->share->created_at->toISOString(),

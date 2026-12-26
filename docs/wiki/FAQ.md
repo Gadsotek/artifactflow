@@ -43,8 +43,9 @@ page view, with no time-based expiry. The established viewer session continues
 while authorization remains valid. The two modes cannot be combined.
 
 Both modes present one page and support manual revocation. A link follows
-updates by default. An authorized MCP client can pin it to a retained version
-when creating the link. Viewers have access only to the shared page. A bearer
+updates by default. You can pin a retained version in the browser or through
+MCP. If retention removes that version, the link stops working.
+Viewers have access only to the shared page. A bearer
 link does not authenticate its recipient. Revocation blocks future loads.
 Delivered content can be kept by the recipient. PDF/DOCX-PDF viewing is
 download-equivalent. Original Office files are never shared.

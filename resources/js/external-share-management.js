@@ -54,7 +54,7 @@ function appendText(parent, text, className = '') {
   return element;
 }
 
-function createInventoryRow(share, csrfToken) {
+function createInventoryRow(share, csrfToken, versionLabel) {
   const row = document.createElement('article');
   row.className = 'rounded-md border border-zinc-200 p-4 dark:border-zinc-800';
   row.setAttribute('data-external-share-row', share.uid);
@@ -64,7 +64,7 @@ function createInventoryRow(share, csrfToken) {
   const description = document.createElement('div');
   appendText(
     description,
-    `${share.mode === 'one_time' ? 'One time' : 'Expires at'} · Active`,
+    `${share.mode === 'one_time' ? 'One time' : 'Expires at'} · Active · ${versionLabel}`,
     'text-sm font-medium text-zinc-950 dark:text-zinc-50',
   );
   appendText(description, share.uid, 'mt-1 font-mono text-xs text-zinc-500');
@@ -146,6 +146,8 @@ for (const root of document.querySelectorAll('[data-external-share-management]')
     continue;
   }
 
+  const versionInput = form.querySelector('select[name="version_uid"]');
+  const issuedVersion = root.querySelector('[data-external-share-version-label]');
   const expiryField = form.querySelector('[data-external-share-expiry-field]');
   const expiryInput = form.querySelector('[data-external-share-expiry]');
   const status = form.querySelector('[data-external-share-form-status]');
@@ -158,6 +160,8 @@ for (const root of document.querySelectorAll('[data-external-share-management]')
   const csrfInput = form.querySelector('input[name="_token"]');
 
   if (
+    !(versionInput instanceof HTMLSelectElement) ||
+    !(issuedVersion instanceof HTMLElement) ||
     !(expiryField instanceof HTMLElement) ||
     !(expiryInput instanceof HTMLInputElement) ||
     !(status instanceof HTMLElement) ||
@@ -186,6 +190,7 @@ for (const root of document.querySelectorAll('[data-external-share-management]')
 
   const clearIssuedSecret = () => {
     secretInput.value = '';
+    issuedVersion.textContent = '';
     secretPanel.hidden = true;
     copyStatus.textContent = '';
   };
@@ -214,6 +219,10 @@ for (const root of document.querySelectorAll('[data-external-share-management]')
     try {
       const body = new FormData(form);
       const mode = body.get('mode');
+
+      if (body.get('version_uid') === '') {
+        body.delete('version_uid');
+      }
 
       if (mode === 'expires_at') {
         const localExpiry = body.get('expires_at');
@@ -251,7 +260,12 @@ for (const root of document.querySelectorAll('[data-external-share-management]')
       empty?.remove();
 
       if (payload.share && typeof payload.share === 'object') {
-        inventory.prepend(createInventoryRow(payload.share, csrfInput.value));
+        const target = Array.from(versionInput.options).find(
+          (option) => option.value === (payload.share.pinned_version_uid ?? ''),
+        );
+        const versionLabel = target?.dataset.versionLabel ?? 'Pinned version unavailable';
+        issuedVersion.textContent = versionLabel;
+        inventory.prepend(createInventoryRow(payload.share, csrfInput.value, versionLabel));
       }
 
       if (activeCount instanceof HTMLElement) {

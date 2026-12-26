@@ -1,4 +1,11 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -150,7 +157,7 @@ async function createPdfPage(page: Page, title: string): Promise<void> {
   await expect(page.getByText('Text extraction: Indexed')).toBeVisible();
 }
 
-async function createOneTimeLink(page: Page): Promise<string> {
+async function openShareDialog(page: Page): Promise<Locator> {
   const shareButton = page.getByRole('button', { name: /Share externally/u });
   if (!(await shareButton.isVisible())) await page.locator('.af-more-tools > summary').click();
   await expect(shareButton).toHaveAttribute('data-editor-dialog-trigger-ready', '');
@@ -158,6 +165,12 @@ async function createOneTimeLink(page: Page): Promise<string> {
   const dialog = page.locator('#page-external-share-dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('data-external-share-management-ready', '');
+
+  return dialog;
+}
+
+async function createOneTimeLink(page: Page): Promise<string> {
+  const dialog = await openShareDialog(page);
   await dialog.getByLabel(/One time/u).check();
   await dialog.getByRole('button', { name: 'Create external link' }).click();
   const secretInput = dialog.locator('[data-external-share-secret-url]');
@@ -172,13 +185,7 @@ async function createOneTimeLink(page: Page): Promise<string> {
 }
 
 async function createExpiringLink(page: Page): Promise<string> {
-  const shareButton = page.getByRole('button', { name: /Share externally/u });
-  if (!(await shareButton.isVisible())) await page.locator('.af-more-tools > summary').click();
-  await expect(shareButton).toHaveAttribute('data-editor-dialog-trigger-ready', '');
-  await shareButton.click();
-  const dialog = page.locator('#page-external-share-dialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toHaveAttribute('data-external-share-management-ready', '');
+  const dialog = await openShareDialog(page);
   await dialog.getByLabel(/Expires at/u).check();
   const expiry = dialog.locator('[data-external-share-expiry]');
   const maximum = await expiry.getAttribute('max');
@@ -201,6 +208,71 @@ async function createExpiringLink(page: Page): Promise<string> {
   return rawUrl;
 }
 
+test('external sharing can pin a version while live links follow later edits', async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const title = `Pinned Markdown ${randomUUID().slice(0, 10)}`;
+  await createUserAndLogin(page, 'external-pin');
+  await createMarkdownPage(page, title);
+  const liveUrl = await createExpiringLink(page);
+
+  const dialog = await openShareDialog(page);
+  const versions = dialog.getByRole('combobox', { name: 'Shared version' });
+  await expect(versions).toHaveValue('');
+  await expect(versions.locator('option')).toHaveText([
+    'Follow latest version',
+    /^Pin version 1 · Current/u,
+  ]);
+  await versions.selectOption({ index: 1 });
+  await dialog.getByLabel(/One time/u).check();
+  await dialog.getByRole('button', { name: 'Create external link' }).click();
+  const link = dialog.getByLabel('New external share link');
+  await expect(link).toBeVisible();
+  await expect(dialog.locator('[data-external-share-version-label]')).toHaveText(
+    'Pinned to version 1',
+  );
+  const pinnedUrl = await link.inputValue();
+  const rows = dialog.locator('[data-external-share-row]');
+  await expect(rows.first()).toContainText('Pinned to version 1');
+  await expect(rows.last()).toContainText('Follows latest version');
+  await dialog.getByRole('button', { name: 'Close external sharing' }).click();
+
+  await page.getByRole('button', { name: 'Edit Markdown', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit Markdown' });
+  await expect(editor.locator('[data-content-editor]')).toHaveAttribute('data-editor-ready', 'true');
+  await editor.getByRole('textbox', { name: 'Page content' }).fill('Updated recipient content.');
+  await editor.getByRole('button', { name: 'Save new version' }).click();
+  await expect(page.locator('.af-document-canvas')).toContainText('Updated recipient content.');
+  await openShareDialog(page);
+  await expect(versions.locator('option')).toHaveText([
+    'Follow latest version',
+    /^Pin version 2 · Current/u,
+    /^Pin version 1 · /u,
+  ]);
+  await expect(rows.filter({ hasText: 'Pinned to version 1' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'Follows latest version' })).toHaveCount(1);
+
+  const recipients = await browser.newContext();
+  try {
+    const pinned = await openConfirmation(recipients, pinnedUrl, title);
+    await pinned.page.getByRole('button', { name: /open artifact/iu }).click();
+    await expect(pinned.page.locator('.af-external-viewer-content')).toContainText('Pinned version');
+    const pinnedContent = pinned.page.locator('.af-external-content');
+    await expect(pinnedContent).toContainText('Recipient content.');
+    await expect(pinnedContent).not.toContainText('Updated recipient content.');
+
+    const live = await openConfirmation(recipients, liveUrl, title);
+    await live.page.getByRole('button', { name: /open artifact/iu }).click();
+    await expect(live.page.locator('.af-external-content')).toContainText(
+      'Updated recipient content.',
+    );
+  } finally {
+    await recipients.close();
+  }
+});
+
 test('expiring link picker enforces the installation maximum and renders local viewer time', async ({
   browser,
   page,
@@ -210,12 +282,7 @@ test('expiring link picker enforces the installation maximum and renders local v
   await createUserAndLogin(page, 'external-expiry-picker');
   await createMarkdownPage(page, `External expiry ${suffix}`);
 
-  const shareButton = page.getByRole('button', { name: /Share externally/u });
-  if (!(await shareButton.isVisible())) await page.locator('.af-more-tools > summary').click();
-  await expect(shareButton).toHaveAttribute('data-editor-dialog-trigger-ready', '');
-  await shareButton.click();
-  const dialog = page.locator('#page-external-share-dialog');
-  await expect(dialog).toHaveAttribute('data-external-share-management-ready', '');
+  const dialog = await openShareDialog(page);
   await dialog.getByLabel(/Expires at/u).check();
   const expiry = dialog.locator('[data-external-share-expiry]');
   await expect(expiry).toHaveAttribute('max', /.+/u);

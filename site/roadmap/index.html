@@ -102,7 +102,7 @@
           <h2>Send a client one page.</h2>
           <p>External sharing is implemented and disabled by default. Expiring links permit multiple viewing sessions until expiry; one-time links allow exactly one successful redemption with no time-based expiry. The established session continues while authorized. Both modes are manually revocable and cannot be combined. A bearer link does not authenticate the recipient, and revocation cannot retract delivered content.</p>
           <p>ArtifactFlow stores only a hash of the random secret, reveals only the selected page, re-checks live state on every load, consumes one-time links atomically, and keeps executable HTML on the isolated artifact origin. See the <a href="/security/#external-sharing">sharing boundaries</a>.</p>
-          <p>For example, send a customer a pricing calculator they can run without an ArtifactFlow account. They cannot browse the workspace, search your library or open the version history. Browser links follow updates. An authorized MCP client can also pin a retained version.</p>
+          <p>For example, send a customer a pricing calculator they can run without an ArtifactFlow account. They cannot browse the workspace, search your library or open the version history. Links follow updates by default. You can pin a retained version in the browser or through MCP.</p>
         </section>
 
         <section id="beta">
