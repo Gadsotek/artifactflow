@@ -25,7 +25,7 @@
                 <section aria-labelledby="external-share-create-title">
                     <h3 class="text-sm font-semibold text-zinc-950 dark:text-zinc-50" id="external-share-create-title">Create an external link</h3>
                     <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                        The recipient needs no account. Anyone holding the link can open the latest version of this artifact.
+                        Anyone with the link can open this artifact without an account.
                     </p>
                     @if ($page->type === PageType::Pdf)
                         <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">
@@ -44,6 +44,26 @@
                         action="{{ route('pages.external-shares.store', $page) }}"
                     >
                         @csrf
+                        <div>
+                            <label class="text-sm font-medium text-zinc-800 dark:text-zinc-200" for="external-share-version">Shared version</label>
+                            <select
+                                class="mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                                id="external-share-version"
+                                name="version_uid"
+                                aria-describedby="external-share-version-help"
+                            >
+                                <option value="" data-version-label="{{ $externalShareVersionLabels[''] }}">Follow latest version</option>
+                                @foreach ($versions as $shareVersion)
+                                    <option
+                                        value="{{ $shareVersion->uid }}"
+                                        data-version-label="{{ $externalShareVersionLabels[$shareVersion->uid] }}"
+                                    >Pin version {{ $shareVersion->version_number }}{{ $shareVersion->uid === $page->current_version_uid ? ' · Current' : '' }} · {{ $shareVersion->created_at->format('M j, Y H:i T') }}</option>
+                                @endforeach
+                            </select>
+                            <p class="mt-1 text-xs text-zinc-600 dark:text-zinc-400" id="external-share-version-help">
+                                Pinned links exclude later edits and stop working if the selected version is removed.
+                            </p>
+                        </div>
                         <fieldset class="space-y-3">
                             <legend class="text-sm font-medium text-zinc-800 dark:text-zinc-200">Link mode</legend>
                             <label class="flex items-start gap-3 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
@@ -102,7 +122,9 @@
                         data-external-share-secret
                         hidden
                     >
-                        <p class="text-sm font-semibold text-emerald-950 dark:text-emerald-100">External link created</p>
+                        <p class="text-sm font-semibold text-emerald-950 dark:text-emerald-100">
+                            External link created · <span data-external-share-version-label></span>
+                        </p>
                         <p class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">
                             Copy it now. It will not appear in this inventory or any later response.
                         </p>
@@ -140,6 +162,7 @@
                                     <p class="text-sm font-medium text-zinc-950 dark:text-zinc-50">
                                         {{ $externalShare->mode === ExternalShareMode::OneTime ? 'One time' : 'Expires at' }}
                                         · {{ ucfirst($externalShare->status->value) }}
+                                        · {{ $externalShareVersionLabels[$externalShare->pinnedVersionUid ?? ''] ?? 'Pinned version unavailable' }}
                                     </p>
                                     <p class="mt-1 font-mono text-xs text-zinc-500">{{ $externalShare->uid }}</p>
                                 </div>

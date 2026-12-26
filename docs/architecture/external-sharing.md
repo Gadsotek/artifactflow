@@ -11,7 +11,7 @@ This is not public browsing, recipient identity, or a general publishing system.
 | One-time | No expiry; exactly one successful explicit redemption |
 
 Both default to the current version of one page and are manually revocable.
-MCP creation can explicitly pin a retained version of that same page.
+Browser and MCP creation can explicitly pin a retained version of that same page.
 No workspace, taxonomy, identity, search, source, history, provenance, editing,
 MCP, realtime, or authenticated navigation is exposed. Original Office files
 are never shared. Native PDF/DOCX-PDF viewing is download-equivalent even
@@ -47,9 +47,11 @@ URLs into email automation, analytics, events, audits, metrics, or exceptions.
 
 ## Creation and revocation
 
-Creation validates mode/UTC expiry, locks the page then its workspace in the
-established order, and rechecks creator authority, page state, live sharing
-policy, format enablement, and active-share ceilings before persisting a hash.
+Creation validates mode, UTC expiry and the optional `version_uid`, locks the
+page then its workspace in the established order, and rechecks creator authority,
+page state, live sharing policy, format enablement and active-share ceilings
+before persisting a hash. Omitting `version_uid` follows updates. A supplied
+UID must identify a version still retained on the locked page or creation fails.
 
 | Caller | Required authority |
 | --- | --- |

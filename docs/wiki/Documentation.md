@@ -35,6 +35,11 @@ navigation; editing, sharing, and versions stay prominent, with less frequent
 tools under **More**. Sharing offers internal links, access settings, and external
 link options; opening the dialog creates no external link.
 
+Under **Share → External link options**, choose **Shared version**. Keep
+**Follow latest version** to include future edits or pin a numbered version
+to share its content as it is. Both expiring and one-time links support this
+choice. If retention removes the pinned version, the link stops working.
+
 Text editors warn before leaving unsaved changes. **Copy draft** and **Open
 current version** support recovery after a conflict; saving still creates a new
 version and refuses stale updates. There is no background draft persistence or

@@ -11,6 +11,8 @@ use App\Application\Identity\CreateSharedWorkspace;
 use App\Application\Identity\CreateUser;
 use App\Application\PageCatalog\CreatePage;
 use App\Application\PageCatalog\CreatePageCommand;
+use App\Application\PageCatalog\UpdatePageContent;
+use App\Application\PageCatalog\UpdatePageContentCommand;
 use App\Domain\ExternalSharing\ExternalShareMode;
 use App\Domain\ExternalSharing\ExternalShareSessionKind;
 use App\Domain\Identity\WorkspaceRole;
@@ -19,6 +21,7 @@ use App\Models\ExternalShare;
 use App\Models\ExternalShareSession;
 use App\Models\InstallationSettings;
 use App\Models\Page;
+use App\Models\PageVersion;
 use App\Models\User;
 use App\Models\WorkspaceMembership;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,6 +43,9 @@ final class ExternalShareHttpTest extends TestCase
             ->assertSee('Share externally')
             ->assertSee('data-open-editor-dialog="page-external-share-dialog"', false)
             ->assertSee('id="page-external-share-dialog"', false)
+            ->assertSee('name="version_uid"', false)
+            ->assertSee('Follow latest version')
+            ->assertSee('Pin version 1')
             ->assertSee('name="mode"', false)
             ->assertSee('value="expires_at"', false)
             ->assertSee('value="one_time"', false)
@@ -117,6 +123,7 @@ final class ExternalShareHttpTest extends TestCase
             ->assertJsonPath('share.expires_at', null);
 
         $share = ExternalShare::query()->sole();
+        $this->assertNull($share->pinned_version_uid);
         $url = $response->json('url');
 
         $this->assertIsString($url);
@@ -134,8 +141,75 @@ final class ExternalShareHttpTest extends TestCase
             ->assertSee($share->uid)
             ->assertSee('One time')
             ->assertSee('Active')
+            ->assertSeeText('Follows latest version')
             ->assertDontSee($url, false)
             ->assertDontSee(substr($url, -43), false);
+    }
+
+    public function test_both_link_modes_can_pin_a_retained_version_and_inventory_marks_pruned_pins(): void
+    {
+        [$owner, $page] = $this->pageFixture();
+        $this->configureExternalSharing(enabled: true);
+        $first = $page->current_version_uid;
+        $this->assertNotNull($first);
+        app(UpdatePageContent::class)->handle($owner, new UpdatePageContentCommand(
+            pageUid: $page->uid,
+            content: '# Updated runbook',
+            baseVersionUid: $first,
+        ));
+
+        $this->actingAs($owner)
+            ->get("/pages/{$page->uid}")
+            ->assertOk()
+            ->assertSeeInOrder(['Follow latest version', 'Pin version 2', 'Pin version 1']);
+
+        foreach ([
+            ['mode' => ExternalShareMode::OneTime->value],
+            ['mode' => ExternalShareMode::ExpiresAt->value, 'expires_at' => now()->addHour()->toISOString()],
+        ] as $payload) {
+            $this->postJson("/pages/{$page->uid}/external-shares", $payload + ['version_uid' => $first])
+                ->assertCreated()
+                ->assertJsonPath('share.pinned_version_uid', $first);
+        }
+
+        $this->assertSame(2, ExternalShare::query()->where('pinned_version_uid', $first)->count());
+        $this->get("/pages/{$page->uid}")->assertOk()->assertSeeText('Pinned to version 1');
+
+        PageVersion::query()->whereKey($first)->delete();
+        $this->get("/pages/{$page->uid}")
+            ->assertOk()
+            ->assertSee('Invalidated')
+            ->assertSee('Pinned version unavailable')
+            ->assertDontSee('Pin version 1');
+        $this->postJson("/pages/{$page->uid}/external-shares", [
+            'mode' => ExternalShareMode::OneTime->value,
+            'version_uid' => $first,
+        ])->assertUnprocessable()->assertJsonValidationErrors('version_uid');
+        $this->assertDatabaseCount('external_shares', 2);
+    }
+
+    public function test_invalid_or_foreign_version_pins_never_fall_back_to_a_live_link(): void
+    {
+        [$owner, $page] = $this->pageFixture();
+        $this->configureExternalSharing(enabled: true);
+        $other = app(CreatePage::class)->handle($owner, new CreatePageCommand(
+            workspaceUid: $page->workspace_uid,
+            type: PageType::Markdown,
+            title: 'Other page',
+            description: null,
+            content: '# Private content',
+        ));
+
+        foreach (['bad-uid', null, '', [$page->current_version_uid], $other->current_version_uid] as $pin) {
+            $this->actingAs($owner)
+                ->postJson("/pages/{$page->uid}/external-shares", [
+                    'mode' => ExternalShareMode::OneTime->value,
+                    'version_uid' => $pin,
+                ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('version_uid');
+        }
+        $this->assertDatabaseCount('external_shares', 0);
     }
 
     public function test_external_share_creation_rejects_invalid_mode_and_expiry_shapes(): void
@@ -190,6 +264,12 @@ final class ExternalShareHttpTest extends TestCase
         $this->actingAs($outsider)
             ->postJson("/pages/{$page->uid}/external-shares", [
                 'mode' => ExternalShareMode::OneTime->value,
+            ])
+            ->assertNotFound();
+        $this->actingAs($outsider)
+            ->postJson("/pages/{$page->uid}/external-shares", [
+                'mode' => ExternalShareMode::OneTime->value,
+                'version_uid' => $page->current_version_uid,
             ])
             ->assertNotFound();
         $this->actingAs($outsider)

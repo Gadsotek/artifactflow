@@ -71,8 +71,10 @@ Paste or upload without an AI key. Chats and provider backends stay outside Arti
 Teammates use their browser without Git or an AI subscription. Workspace roles
 and page permissions control access. Audit history records changes.
 
-External sharing is **disabled by default**. Once enabled, authorized users can
-share one page. Browser links follow updates. MCP can pin a retained version.
+External sharing is **disabled by default**. Authorized users can share one
+page in the browser or through MCP. Links follow updates unless you pin a
+retained version. Removing that version disables the link.
+
 Choose an expiring link for multiple sessions or a one-time link for one successful
 redemption with no time limit. The established session can continue while authorized.
 Both are revocable. Anyone with the link may use it, and revocation cannot recall
