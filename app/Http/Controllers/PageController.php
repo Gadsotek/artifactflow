@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Application\ExternalSharing\ExternalShareInventoryView;
 use App\Application\Identity\WorkspaceContext;
 use App\Application\Identity\WorkspaceInvitationOverview;
 use App\Application\Identity\WorkspaceNavigationItem;
@@ -237,10 +238,29 @@ final class PageController
     ): View {
         $user = $this->authenticatedUser($request);
         $this->access->ensureCanView($user, $page);
+        $requestedShareView = $request->query('external_share_view');
+        $requestedShareCursor = $request->query('external_share_cursor');
+        if (
+            ($requestedShareView !== null && !is_string($requestedShareView))
+            || ($requestedShareCursor !== null && (!is_string($requestedShareCursor)
+                || preg_match('/\A[0-9A-HJKMNP-TV-Z]{26}\z/iD', $requestedShareCursor) !== 1))
+            || ($requestedShareCursor !== null && $requestedShareView === null)
+        ) {
+            abort(404);
+        }
+        $shareView = $requestedShareView === null
+            ? ExternalShareInventoryView::Current
+            : ExternalShareInventoryView::tryFrom($requestedShareView);
+        if (!$shareView instanceof ExternalShareInventoryView) {
+            abort(404);
+        }
+        $details = $this->pageDetailViewData->forPage($user, $page, $shareView, $requestedShareCursor);
         $personalState->recordVisit($user, $page);
 
         return view('pages.show', [
-            ...$this->pageDetailViewData->forPage($user, $page),
+            ...$details,
+            'externalShareDialogAutoOpen' => $requestedShareView !== null,
+            'externalShareCursorUid' => $requestedShareCursor,
             'isFavorite' => $personalState->isFavorite($user, $page),
             'pageSuccessor' => $relations->successor($user, $page->uid),
             'pageRelations' => $relationQueue->onPage($user, $page),

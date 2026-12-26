@@ -208,6 +208,40 @@ async function createExpiringLink(page: Page): Promise<string> {
   return rawUrl;
 }
 
+test('external share dialog separates current access from past links and reopens after navigation', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await createUserAndLogin(page, 'external-inventory');
+  await createMarkdownPage(page, `External inventory ${randomUUID().slice(0, 10)}`);
+  await createOneTimeLink(page);
+  await createOneTimeLink(page);
+
+  const dialog = await openShareDialog(page);
+  const rows = dialog.locator('[data-external-share-row]');
+  await expect(rows).toHaveCount(2);
+  const revokedUid = await rows.first().getAttribute('data-external-share-row');
+  const currentUid = await rows.last().getAttribute('data-external-share-row');
+  expect(revokedUid).not.toBeNull();
+  expect(currentUid).not.toBeNull();
+  await rows.first().getByRole('button', { name: 'Revoke' }).click();
+
+  const current = await openShareDialog(page);
+  await expect(current.locator('[data-external-share-row]')).toHaveCount(1);
+  await expect(current.locator(`[data-external-share-row="${currentUid}"]`)).toBeVisible();
+  await current.getByRole('link', { name: 'Past links' }).click();
+  await expect(page).toHaveURL(/external_share_view=past/u);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('[data-external-share-row]')).toHaveCount(1);
+  await expect(dialog.locator(`[data-external-share-row="${revokedUid}"]`)).toContainText(
+    'Revoked',
+  );
+  await dialog.getByRole('link', { name: 'Current access' }).click();
+  await expect(page).toHaveURL(/external_share_view=current/u);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(`[data-external-share-row="${currentUid}"]`)).toBeVisible();
+});
+
 test('external sharing can pin a version while live links follow later edits', async ({
   browser,
   page,

@@ -25,10 +25,6 @@ final class ExternalShareStatusResolver
             return ExternalShareStatus::Invalidated;
         }
 
-        if ($share->redeemed_at instanceof CarbonImmutable) {
-            return ExternalShareStatus::Redeemed;
-        }
-
         $now ??= CarbonImmutable::now();
 
         if (
@@ -41,12 +37,15 @@ final class ExternalShareStatusResolver
 
         if (
             $page->status === PageStatus::Archived
+            || $page->current_version_uid === null
             || $page->workspace_uid !== $share->page_workspace_uid
             || $page->preview_access_revision !== $share->page_access_revision
         ) {
             return ExternalShareStatus::Invalidated;
         }
 
-        return ExternalShareStatus::Active;
+        return $share->redeemed_at instanceof CarbonImmutable
+            ? ExternalShareStatus::Redeemed
+            : ExternalShareStatus::Active;
     }
 }

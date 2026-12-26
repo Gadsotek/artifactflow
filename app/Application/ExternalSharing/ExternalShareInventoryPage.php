@@ -15,4 +15,13 @@ final readonly class ExternalShareInventoryPage
         public int $activeCount = 0,
     ) {
     }
+
+    public function nextCursorUid(): ?string
+    {
+        if (!$this->hasMore || $this->items === []) {
+            return null;
+        }
+
+        return $this->items[array_key_last($this->items)]->uid;
+    }
 }

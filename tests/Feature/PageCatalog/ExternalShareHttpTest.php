@@ -7,6 +7,8 @@ namespace Tests\Feature\PageCatalog;
 use App\Application\Administration\InstallationLimitSettings;
 use App\Application\ExternalSharing\CreateExternalShare;
 use App\Application\ExternalSharing\CreateExternalShareCommand;
+use App\Application\ExternalSharing\RevokeExternalShare;
+use App\Application\ExternalSharing\RevokeExternalShareCommand;
 use App\Application\Identity\CreateSharedWorkspace;
 use App\Application\Identity\CreateUser;
 use App\Application\PageCatalog\CreatePage;
@@ -26,6 +28,7 @@ use App\Models\User;
 use App\Models\WorkspaceMembership;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class ExternalShareHttpTest extends TestCase
@@ -91,6 +94,9 @@ final class ExternalShareHttpTest extends TestCase
             ->get("/pages/{$page->uid}")
             ->assertOk()
             ->assertDontSee('Share externally')
+            ->assertDontSee('page-external-share-dialog', false);
+        $this->get("/pages/{$page->uid}?external_share_view=past")
+            ->assertOk()
             ->assertDontSee('page-external-share-dialog', false);
     }
 
@@ -178,9 +184,13 @@ final class ExternalShareHttpTest extends TestCase
         PageVersion::query()->whereKey($first)->delete();
         $this->get("/pages/{$page->uid}")
             ->assertOk()
+            ->assertSee('Pin version 2')
+            ->assertDontSee('Pin version 1')
+            ->assertSee('No links currently grant access');
+        $this->get("/pages/{$page->uid}?external_share_view=past")
+            ->assertOk()
             ->assertSee('Invalidated')
-            ->assertSee('Pinned version unavailable')
-            ->assertDontSee('Pin version 1');
+            ->assertSee('Pinned version unavailable');
         $this->postJson("/pages/{$page->uid}/external-shares", [
             'mode' => ExternalShareMode::OneTime->value,
             'version_uid' => $first,
@@ -322,6 +332,220 @@ final class ExternalShareHttpTest extends TestCase
                 false,
             )
             ->assertSee('Revoke');
+
+        InstallationSettings::query()->update(['external_sharing_enabled' => false]);
+        $this->get("/pages/{$page->uid}")->assertOk()->assertDontSee($share->uid);
+        $this->get("/pages/{$page->uid}?external_share_view=past")
+            ->assertOk()
+            ->assertSee($share->uid)
+            ->assertSee('Temporarily unavailable')
+            ->assertDontSee('Session still open');
+
+        InstallationSettings::query()->update(['external_sharing_enabled' => true]);
+        $this->get("/pages/{$page->uid}")->assertOk()->assertSee($share->uid)->assertSee('Session still open');
+    }
+
+    /** @return array<string, array{PageType, string}> */
+    public static function disabledPreviewFormats(): array
+    {
+        return [
+            'PDF' => [PageType::Pdf, 'pdf_processor.enabled'],
+            'XLSX' => [PageType::Xlsx, 'xlsx_processor.enabled'],
+            'DOCX' => [PageType::Docx, 'docx_processor.enabled'],
+            'DOCX requires PDF' => [PageType::Docx, 'pdf_processor.enabled'],
+        ];
+    }
+
+    #[DataProvider('disabledPreviewFormats')]
+    public function test_disabled_format_moves_existing_links_out_of_current_access(PageType $type, string $setting): void
+    {
+        [$owner, $page] = $this->pageFixture();
+        $this->configureExternalSharing(enabled: true);
+        $page->forceFill(['type' => $type])->save();
+        config(['pdf_processor.enabled' => true, 'xlsx_processor.enabled' => true, 'docx_processor.enabled' => true]);
+        $share = app(CreateExternalShare::class)->handle(
+            $owner,
+            new CreateExternalShareCommand($page->uid, ExternalShareMode::OneTime, null),
+        )->share;
+
+        config([$setting => false]);
+        $this->actingAs($owner)->get("/pages/{$page->uid}")
+            ->assertOk()
+            ->assertSee('No links currently grant access')
+            ->assertDontSee($share->uid);
+        $this->get("/pages/{$page->uid}?external_share_view=past")
+            ->assertOk()
+            ->assertSee($share->uid)
+            ->assertSee('Temporarily unavailable')
+            ->assertSee(route('pages.external-shares.destroy', [$page, $share->uid]), false);
+        $this->get("/pages/{$page->uid}?external_share_view=current&external_share_cursor={$share->uid}")
+            ->assertNotFound();
+    }
+
+    public function test_invalidated_redeemed_link_does_not_claim_its_retained_session_is_open(): void
+    {
+        [$owner, $page] = $this->pageFixture();
+        $this->configureExternalSharing(enabled: true);
+        $share = app(CreateExternalShare::class)->handle(
+            $owner,
+            new CreateExternalShareCommand($page->uid, ExternalShareMode::OneTime, null),
+        )->share;
+        $share->forceFill(['redeemed_at' => now()])->save();
+        ExternalShareSession::query()->forceCreate([
+            'external_share_uid' => $share->uid,
+            'credential_hash' => hash('sha256', 'invalidated-view-session'),
+            'kind' => ExternalShareSessionKind::View->value,
+        ]);
+        $page->forceFill(['preview_access_revision' => $page->preview_access_revision + 1])->save();
+
+        $this->actingAs($owner)->get("/pages/{$page->uid}")->assertOk()->assertDontSee($share->uid);
+        $this->get("/pages/{$page->uid}?external_share_view=past")
+            ->assertOk()
+            ->assertSee($share->uid)
+            ->assertSee('Invalidated')
+            ->assertDontSee('Session still open')
+            ->assertSee(route('pages.external-shares.destroy', [$page, $share->uid]), false);
+    }
+
+    public function test_current_access_keeps_an_old_redeemed_session_visible_above_fifty_newer_revoked_links(): void
+    {
+        [$owner, $page] = $this->pageFixture();
+        $manager = app(CreateUser::class)->handle(
+            'External Share HTTP Manager',
+            'external-share-http-manager@example.test',
+            'correct horse battery staple',
+        );
+        WorkspaceMembership::query()->forceCreate([
+            'workspace_uid' => $page->workspace_uid,
+            'user_uid' => $manager->uid,
+            'role' => WorkspaceRole::Admin,
+            'accepted_at' => now(),
+        ]);
+        $this->configureExternalSharing(enabled: true);
+        config(['external_sharing.max_active_per_page' => 1]);
+
+        $live = app(CreateExternalShare::class)->handle(
+            $owner,
+            new CreateExternalShareCommand($page->uid, ExternalShareMode::OneTime, null),
+        )->share;
+        $live->forceFill(['redeemed_at' => now()])->save();
+        ExternalShareSession::query()->forceCreate([
+            'external_share_uid' => $live->uid,
+            'credential_hash' => hash('sha256', 'older-live-view-session'),
+            'kind' => ExternalShareSessionKind::View->value,
+            'expires_at' => null,
+        ]);
+
+        $revoked = [];
+        for ($index = 0; $index < 51; ++$index) {
+            $this->travel(1)->seconds();
+            $share = app(CreateExternalShare::class)->handle(
+                $owner,
+                new CreateExternalShareCommand($page->uid, ExternalShareMode::OneTime, null),
+            )->share;
+            app(RevokeExternalShare::class)->handle(
+                $owner,
+                new RevokeExternalShareCommand($page->uid, $share->uid),
+            );
+            $revoked[] = $share;
+        }
+
+        $this->actingAs($manager)
+            ->get("/pages/{$page->uid}")
+            ->assertOk()
+            ->assertSee('Current access')
+            ->assertSee('Past links')
+            ->assertSee($live->uid)
+            ->assertSee('Session still open')
+            ->assertSee(route('pages.external-shares.destroy', [$page, $live->uid]), false)
+            ->assertDontSee($revoked[50]->uid);
+
+        $this->get("/pages/{$page->uid}?external_share_view=past")
+            ->assertOk()
+            ->assertSee($revoked[50]->uid)
+            ->assertDontSee($live->uid)
+            ->assertDontSee($revoked[0]->uid)
+            ->assertSee('Older links')
+            ->assertSee(route('pages.show', [
+                'page' => $page,
+                'external_share_view' => 'past',
+                'external_share_cursor' => $revoked[1]->uid,
+            ]));
+
+        $this->get("/pages/{$page->uid}?external_share_view=past&external_share_cursor={$revoked[1]->uid}")
+            ->assertOk()
+            ->assertSee($revoked[0]->uid)
+            ->assertDontSee($revoked[1]->uid);
+
+        $this->delete("/pages/{$page->uid}/external-shares/{$live->uid}")
+            ->assertRedirect("/pages/{$page->uid}");
+        $this->assertNotNull($live->refresh()->revoked_at);
+    }
+
+    public function test_current_access_excludes_expired_and_redeemed_links_without_open_view_sessions(): void
+    {
+        [$owner, $page] = $this->pageFixture();
+        $this->configureExternalSharing(enabled: true);
+        $active = app(CreateExternalShare::class)->handle(
+            $owner,
+            new CreateExternalShareCommand($page->uid, ExternalShareMode::OneTime, null),
+        )->share;
+        $redeemed = app(CreateExternalShare::class)->handle(
+            $owner,
+            new CreateExternalShareCommand($page->uid, ExternalShareMode::OneTime, null),
+        )->share;
+        $redeemed->forceFill(['redeemed_at' => now()])->save();
+        $expired = app(CreateExternalShare::class)->handle(
+            $owner,
+            new CreateExternalShareCommand($page->uid, ExternalShareMode::ExpiresAt, now()->addHour()->toImmutable()),
+        )->share;
+        $expired->forceFill(['expires_at' => now()->subSecond()])->save();
+
+        $this->actingAs($owner)
+            ->get("/pages/{$page->uid}")
+            ->assertOk()
+            ->assertSee($active->uid)
+            ->assertDontSee($redeemed->uid)
+            ->assertDontSee($expired->uid);
+
+        $this->get("/pages/{$page->uid}?external_share_view=past")
+            ->assertOk()
+            ->assertSee($redeemed->uid)
+            ->assertSee($expired->uid)
+            ->assertDontSee($active->uid);
+    }
+
+    public function test_external_share_inventory_rejects_foreign_and_cross_view_cursors(): void
+    {
+        [$owner, $page] = $this->pageFixture();
+        $this->configureExternalSharing(enabled: true);
+        $active = app(CreateExternalShare::class)->handle(
+            $owner,
+            new CreateExternalShareCommand($page->uid, ExternalShareMode::OneTime, null),
+        )->share;
+        $other = app(CreatePage::class)->handle($owner, new CreatePageCommand(
+            workspaceUid: $page->workspace_uid,
+            type: PageType::Markdown,
+            title: 'Other share cursor page',
+            description: null,
+            content: '# Other share cursor page',
+        ));
+        $foreign = app(CreateExternalShare::class)->handle(
+            $owner,
+            new CreateExternalShareCommand($other->uid, ExternalShareMode::OneTime, null),
+        )->share;
+
+        $this->actingAs($owner)
+            ->get("/pages/{$page->uid}?external_share_view=past&external_share_cursor={$active->uid}")
+            ->assertNotFound();
+        $this->get("/pages/{$page->uid}?external_share_view=current&external_share_cursor={$foreign->uid}")
+            ->assertNotFound();
+        $this->get("/pages/{$page->uid}?external_share_view=current&external_share_cursor=invalid")
+            ->assertNotFound();
+        $this->assertDatabaseMissing('personal_page_states', [
+            'user_uid' => $owner->uid,
+            'page_uid' => $page->uid,
+        ]);
     }
 
     /**

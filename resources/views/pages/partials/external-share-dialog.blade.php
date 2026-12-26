@@ -1,11 +1,12 @@
+@use('App\Application\ExternalSharing\ExternalShareInventoryView')
 @use('App\Domain\ExternalSharing\ExternalShareMode')
-@use('App\Domain\ExternalSharing\ExternalShareStatus')
 @use('App\Domain\PageCatalog\PageType')
 
 <dialog
     class="artifactflow-editor-dialog af-detail-dialog"
     data-editor-dialog
     data-external-share-management
+    @if ($externalShareDialogAutoOpen) data-auto-open-editor-dialog @endif
     id="page-external-share-dialog"
     aria-labelledby="page-external-share-dialog-title"
 >
@@ -21,7 +22,7 @@
         <div class="af-dialog-scroll space-y-6">
             @if ($externalSharingUnavailableReason !== null)
                 <div class="af-callout" data-external-sharing-disabled>{{ $externalSharingUnavailableReason }}</div>
-            @else
+            @elseif ($externalShareInventoryView === ExternalShareInventoryView::Current)
                 <section aria-labelledby="external-share-create-title">
                     <h3 class="text-sm font-semibold text-zinc-950 dark:text-zinc-50" id="external-share-create-title">Create an external link</h3>
                     <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
@@ -146,13 +147,28 @@
             <section class="border-t border-zinc-200 pt-5 dark:border-zinc-800" aria-labelledby="external-share-inventory-title">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 class="text-sm font-semibold text-zinc-950 dark:text-zinc-50" id="external-share-inventory-title">External share inventory</h3>
+                        <h3 class="text-sm font-semibold text-zinc-950 dark:text-zinc-50" id="external-share-inventory-title">External links</h3>
                         <p class="mt-1 text-xs text-zinc-500">Secrets are never shown after creation.</p>
                     </div>
-                    <span class="text-xs text-zinc-500" data-external-share-active-count>
-                        {{ $externalShareInventory->activeCount }} active
-                    </span>
                 </div>
+
+                <nav class="mt-4 flex flex-wrap gap-2" aria-label="External link views">
+                    <a
+                        class="af-secondary-button"
+                        href="{{ route('pages.show', ['page' => $page, 'external_share_view' => ExternalShareInventoryView::Current->value]) }}"
+                        @if ($externalShareInventoryView === ExternalShareInventoryView::Current) aria-current="page" @endif
+                    >Current access</a>
+                    <a
+                        class="af-secondary-button"
+                        href="{{ route('pages.show', ['page' => $page, 'external_share_view' => ExternalShareInventoryView::Past->value]) }}"
+                        @if ($externalShareInventoryView === ExternalShareInventoryView::Past) aria-current="page" @endif
+                    >Past links</a>
+                </nav>
+                <p class="mt-2 text-xs text-zinc-500">
+                    {{ $externalShareInventoryView === ExternalShareInventoryView::Current
+                        ? 'Links that can open the page and redeemed one-time links with an open viewing session.'
+                        : 'Revoked, expired, invalidated or temporarily unavailable links, and redeemed links without an open session.' }}
+                </p>
 
                 <div class="mt-4 space-y-3" data-external-share-inventory>
                     @forelse ($externalShareInventory->items as $externalShare)
@@ -161,7 +177,7 @@
                                 <div>
                                     <p class="text-sm font-medium text-zinc-950 dark:text-zinc-50">
                                         {{ $externalShare->mode === ExternalShareMode::OneTime ? 'One time' : 'Expires at' }}
-                                        · {{ ucfirst($externalShare->status->value) }}
+                                        · {{ $externalShareInventoryView->statusLabel($externalShare) }}
                                         · {{ $externalShareVersionLabels[$externalShare->pinnedVersionUid ?? ''] ?? 'Pinned version unavailable' }}
                                     </p>
                                     <p class="mt-1 font-mono text-xs text-zinc-500">{{ $externalShare->uid }}</p>
@@ -208,7 +224,7 @@
                                         <dd>{{ $externalShare->redeemedAt->format('M j, Y H:i T') }}</dd>
                                     </div>
                                 @endif
-                                @if ($externalShare->status === ExternalShareStatus::Redeemed && $externalShare->hasOpenViewSession)
+                                @if ($externalShareInventoryView->showsOpenSession($externalShare))
                                     <div>
                                         <dt class="font-medium text-zinc-800 dark:text-zinc-200">Viewing session</dt>
                                         <dd>Session still open · revoke to close</dd>
@@ -229,14 +245,21 @@
                         </article>
                     @empty
                         <p class="rounded-md border border-dashed border-zinc-300 px-4 py-5 text-sm text-zinc-500 dark:border-zinc-700" data-external-share-empty>
-                            No external links have been created for this page.
+                            {{ $externalShareInventoryView === ExternalShareInventoryView::Current
+                                ? 'No links currently grant access to this page.'
+                                : 'No past links for this page.' }}
                         </p>
                     @endforelse
                 </div>
 
-                @if ($externalShareInventory->hasMore)
-                    <p class="mt-3 text-xs text-zinc-500">Only the 50 newest links are shown.</p>
-                @endif
+                <div class="mt-3 flex flex-wrap gap-3 text-sm">
+                    @if ($externalShareCursorUid !== null)
+                        <a href="{{ route('pages.show', ['page' => $page, 'external_share_view' => $externalShareInventoryView->value]) }}">Back to first links</a>
+                    @endif
+                    @if ($externalShareInventory->nextCursorUid() !== null)
+                        <a href="{{ route('pages.show', ['page' => $page, 'external_share_view' => $externalShareInventoryView->value, 'external_share_cursor' => $externalShareInventory->nextCursorUid()]) }}">Older links</a>
+                    @endif
+                </div>
             </section>
         </div>
     </div>

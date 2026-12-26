@@ -156,7 +156,6 @@ for (const root of document.querySelectorAll('[data-external-share-management]')
   const copyButton = root.querySelector('[data-copy-external-share-link]');
   const copyStatus = root.querySelector('[data-external-share-copy-status]');
   const inventory = root.querySelector('[data-external-share-inventory]');
-  const activeCount = root.querySelector('[data-external-share-active-count]');
   const csrfInput = form.querySelector('input[name="_token"]');
 
   if (
@@ -266,11 +265,6 @@ for (const root of document.querySelectorAll('[data-external-share-management]')
         const versionLabel = target?.dataset.versionLabel ?? 'Pinned version unavailable';
         issuedVersion.textContent = versionLabel;
         inventory.prepend(createInventoryRow(payload.share, csrfInput.value, versionLabel));
-      }
-
-      if (activeCount instanceof HTMLElement) {
-        const current = Number.parseInt(activeCount.textContent ?? '0', 10);
-        activeCount.textContent = `${Number.isNaN(current) ? 1 : current + 1} active`;
       }
 
       secretInput.focus();

@@ -27,6 +27,12 @@ authenticate the recipient, and revocation cannot retract delivered content.
 External sharing is disabled by default; see the
 [sharing contract](architecture/external-sharing.md) for the full boundary.
 
+In **Share externally**, **Current access** lists usable links and redeemed
+one-time links with a viewing session you can still revoke. **Past links**
+includes expired, revoked and invalidated links. Links blocked by an installation
+or format setting can become usable again when the setting is restored.
+Revoke them to prevent that. Use **Older links** to see more entries in either view.
+
 ## New version or new artifact?
 
 **Product guidance:** keep the identity when the output still does the same job.

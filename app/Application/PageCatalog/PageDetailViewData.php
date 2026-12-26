@@ -6,6 +6,7 @@ namespace App\Application\PageCatalog;
 
 use App\Application\Administration\RealtimeConfiguration;
 use App\Application\ExternalSharing\ExternalShareInventoryPage;
+use App\Application\ExternalSharing\ExternalShareInventoryView;
 use App\Application\ExternalSharing\ExternalSharingPolicySettings;
 use App\Application\ExternalSharing\ListExternalShares;
 use App\Application\Provenance\PageVersionProvenanceView;
@@ -62,6 +63,7 @@ final readonly class PageDetailViewData
      *     contentEditorDialogId: string,
      *     contentEditorLabel: string,
      *     externalShareInventory: ExternalShareInventoryPage,
+     *     externalShareInventoryView: ExternalShareInventoryView,
      *     externalShareMaxExpiryHours: int,
      *     externalShareVersionLabels: array<string, string>,
      *     externalSharingUnavailableReason: string|null,
@@ -94,28 +96,49 @@ final readonly class PageDetailViewData
      *     workspace: Workspace|null
      * }
      */
-    public function forPage(User $actor, Page $page): array
-    {
+    public function forPage(
+        User $actor,
+        Page $page,
+        ExternalShareInventoryView $shareView = ExternalShareInventoryView::Current,
+        ?string $shareCursorUid = null,
+    ): array {
         $canEdit = $this->access->canEdit($actor, $page);
         $canMutateContent = $canEdit
             && $page->status !== PageStatus::Archived;
-        $content = $this->content->forPage($actor, $page, $canMutateContent);
-        $canOpenContentEditor = $canMutateContent && match ($page->type) {
-            PageType::Image => true,
-            PageType::Pdf => $this->pdfProcessorConfiguration->enabled(),
-            PageType::Xlsx => $this->xlsxProcessorConfiguration->enabled(),
-            PageType::Docx => $this->docxProcessorConfiguration->enabled()
-                && $this->pdfProcessorConfiguration->enabled(),
-            default => $content->sourcePreview !== null,
-        };
-        $tags = array_values($page->tags()->orderBy('name')->get()->all());
         $canManageAccess = $this->access->canManageAccess($actor, $page);
         $externalSharingPolicy = $this->externalSharingPolicy->current();
-        $pageMoveTargets = $this->moveOptions->forPage($actor, $page);
-        $contentEditorAction = $this->contentEditorAction($page->type);
         $pdfEnabled = $this->pdfProcessorConfiguration->enabled();
         $xlsxEnabled = $this->xlsxProcessorConfiguration->enabled();
         $docxEnabled = $this->docxProcessorConfiguration->enabled() && $pdfEnabled;
+        $sharingUnavailableReason = match (true) {
+            !$externalSharingPolicy->enabled => 'External sharing is disabled for this installation. A System Admin can enable it in installation settings.',
+            $page->status === PageStatus::Archived => 'Archived pages cannot be shared externally.',
+            $page->current_version_uid === null => 'This page has no current version to share.',
+            $page->type === PageType::Pdf && !$pdfEnabled => 'PDF artifacts are disabled for this installation. Existing links remain unavailable until PDF support is enabled again.',
+            $page->type === PageType::Xlsx && !$xlsxEnabled => 'Excel workbook artifacts are disabled for this installation.',
+            $page->type === PageType::Docx && !$docxEnabled => 'Word document artifacts are disabled for this installation.',
+            default => null,
+        };
+        $inventory = $canManageAccess
+            ? $this->externalShares->forBrowser(
+                $actor,
+                $page->uid,
+                $shareView,
+                $shareCursorUid,
+                sharingAvailable: $sharingUnavailableReason === null,
+            )
+            : new ExternalShareInventoryPage([], false);
+        $content = $this->content->forPage($actor, $page, $canMutateContent);
+        $canOpenContentEditor = $canMutateContent && match ($page->type) {
+            PageType::Image => true,
+            PageType::Pdf => $pdfEnabled,
+            PageType::Xlsx => $xlsxEnabled,
+            PageType::Docx => $docxEnabled,
+            default => $content->sourcePreview !== null,
+        };
+        $tags = array_values($page->tags()->orderBy('name')->get()->all());
+        $pageMoveTargets = $this->moveOptions->forPage($actor, $page);
+        $contentEditorAction = $this->contentEditorAction($page->type);
         $versions = $this->versionsFor($page);
 
         return [
@@ -150,19 +173,11 @@ final readonly class PageDetailViewData
             'contentUnavailable' => $content->contentUnavailable,
             'contentEditorDialogId' => $contentEditorAction['dialog_id'],
             'contentEditorLabel' => $contentEditorAction['label'],
-            'externalShareInventory' => $canManageAccess
-                ? $this->externalShares->forPage($actor, $page->uid)
-                : new ExternalShareInventoryPage([], false),
+            'externalShareInventory' => $inventory,
+            'externalShareInventoryView' => $shareView,
             'externalShareMaxExpiryHours' => $externalSharingPolicy->maxExpiryHours,
             'externalShareVersionLabels' => $canManageAccess ? $this->shareVersionLabels($versions) : [],
-            'externalSharingUnavailableReason' => match (true) {
-                !$externalSharingPolicy->enabled => 'External sharing is disabled for this installation. A System Admin can enable it in installation settings.',
-                $page->status === PageStatus::Archived => 'Archived pages cannot be shared externally.',
-                $page->type === PageType::Pdf && !$pdfEnabled => 'PDF artifacts are disabled for this installation. Existing links remain unavailable until PDF support is enabled again.',
-                $page->type === PageType::Xlsx && !$xlsxEnabled => 'Excel workbook artifacts are disabled for this installation.',
-                $page->type === PageType::Docx && !$docxEnabled => 'Word document artifacts are disabled for this installation.',
-                default => null,
-            },
+            'externalSharingUnavailableReason' => $sharingUnavailableReason,
             // The pickers only render inside the canEdit metadata form; skip their
             // queries entirely for viewers who cannot edit.
             'metadataCategories' => $canEdit ? $this->metadataOptions->categoriesFor([$page->workspace_uid]) : [],
