@@ -4,6 +4,51 @@ All notable changes to ArtifactFlow will be documented here.
 
 Review each release's upgrade notes before updating an installation.
 
+## v1.1.5 — 2026-12-26
+
+This security update fixes two CPU exhaustion issues in Carbon. It also lets
+you pin external links to a specific version in the browser and makes HTML
+file replacement easier to find.
+
+### Security
+
+- Update `nesbot/carbon` from 3.16.1 to 3.17.0. Carbon could use excessive
+  CPU when parsing long localized dates and durations or reading intervals
+  with a supplied format.
+  [GHSA-5cvh-686p-h46c](https://github.com/CarbonPHP/carbon/security/advisories/GHSA-5cvh-686p-h46c) ·
+  [GHSA-3hfg-7jjg-93f8](https://github.com/CarbonPHP/carbon/security/advisories/GHSA-3hfg-7jjg-93f8)
+
+### Changed
+
+- When external sharing is enabled, use **Shared version** in the browser
+  to pin a new link to a retained version. Pinned links exclude later edits
+  and stop working if the selected version is removed. New links still
+  follow the latest version by default.
+  [#342](https://github.com/Gadsotek/artifactflow/pull/342)
+
+### Fixed
+
+- Show **Replace from HTML file** above the source editor so you can upload
+  a new version without scrolling through the entire document.
+  [#343](https://github.com/Gadsotek/artifactflow/pull/343)
+
+### Maintenance
+
+- Update League CommonMark to 2.11.5, Guzzle Promises to 3.2.1, Guzzle PSR-7
+  to 3.8.0, the Resend PHP client to 1.23.0, and Easy Coding Standard to 13.3.28.
+  [#339](https://github.com/Gadsotek/artifactflow/pull/339)
+- Update Laravel Echo to 2.6.4 and the Laravel Vite plugin to 3.2.2.
+  [#340](https://github.com/Gadsotek/artifactflow/pull/340)
+
+### Upgrade from v1.1.4
+
+- Back up the database and private artifact storage. Update the application,
+  artifact host, worker, scheduler, and each enabled processor using the
+  verified release digests. Source-based deployments should rebuild the runtime
+  images and frontend assets. No database migrations or environment changes
+  are required when upgrading from v1.1.4.
+  [Production operations guide](docs/operations/production.md)
+
 ## v1.1.4 — 2026-12-25
 
 This patch release fixes editor and workbook link dialogs and updates dependencies.
