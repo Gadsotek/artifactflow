@@ -51,14 +51,55 @@ final readonly class ListExternalShares
         } else {
             $this->ensureHumanAccessManager($actor, $page);
         }
+
+        return $this->paginate(
+            ExternalShare::query()->where('page_uid', $page->uid),
+            $page,
+            CarbonImmutable::now(),
+            $pageSize,
+            $beforeCreatedAt,
+            $beforeUid,
+        );
+    }
+
+    public function forBrowser(
+        User $actor,
+        string $pageUid,
+        ExternalShareInventoryView $view,
+        ?string $cursorUid,
+        bool $sharingAvailable,
+    ): ExternalShareInventoryPage {
+        $page = PageFinder::requireByUid($pageUid);
+        $this->ensureHumanAccessManager($actor, $page);
         $now = CarbonImmutable::now();
+        $query = ExternalShare::query()->where('page_uid', $page->uid);
+        $current = $sharingAvailable ? $this->activeShares->currentAccessForPage($page->uid, $now) : [];
+
+        if ($view === ExternalShareInventoryView::Current) {
+            $query->whereIn('external_shares.uid', $current);
+        } else {
+            $query->whereNotIn('external_shares.uid', $current);
+        }
+
+        $cursor = $cursorUid === null
+            ? null
+            : (clone $query)->whereKey($cursorUid)->firstOrFail(['uid', 'created_at']);
+
+        return $this->paginate($query, $page, $now, 50, $cursor?->created_at, $cursor?->uid);
+    }
+
+    /**
+     * @param Builder<ExternalShare> $query
+     */
+    private function paginate(
+        Builder $query,
+        Page $page,
+        CarbonImmutable $now,
+        int $pageSize,
+        ?CarbonImmutable $beforeCreatedAt,
+        ?string $beforeUid,
+    ): ExternalShareInventoryPage {
         $items = [];
-        $query = ExternalShare::query()
-            ->with([
-                'creator:uid,name',
-                'revoker:uid,name',
-            ])
-            ->where('page_uid', $page->uid);
 
         if ($beforeCreatedAt instanceof CarbonImmutable && is_string($beforeUid)) {
             $query->where(function (Builder $cursor) use ($beforeCreatedAt, $beforeUid): void {
@@ -73,6 +114,7 @@ final readonly class ListExternalShares
         }
 
         $shares = $query
+            ->with(['creator:uid,name', 'revoker:uid,name'])
             ->orderByDesc('created_at')
             ->orderByDesc('uid')
             ->limit($pageSize + 1)
@@ -86,6 +128,8 @@ final readonly class ListExternalShares
         $openViewSessionShareUids = ExternalShareSession::query()
             ->whereIn('external_share_uid', $shareUids)
             ->where('kind', ExternalShareSessionKind::View->value)
+            ->whereNull('consumed_at')
+            ->whereNull('expires_at')
             ->distinct()
             ->get(['external_share_uid'])
             ->map(static fn (ExternalShareSession $session): string => $session->external_share_uid)
@@ -139,7 +183,7 @@ final readonly class ListExternalShares
         }
     }
 
-    private function ensureHumanAccessManager(User $actor, \App\Models\Page $page): void
+    private function ensureHumanAccessManager(User $actor, Page $page): void
     {
         if ($actor->is_service_account) {
             throw new AuthorizationException('Only human access managers can inspect external shares.');
