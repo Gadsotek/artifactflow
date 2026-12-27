@@ -40,9 +40,13 @@
     "pestphp/pest": "^5.3",
     "pestphp/pest-plugin-laravel": "^5.0.1",
     "pestphp/pest-plugin-type-coverage": "^5.0.2",
-    "phpunit/phpunit": "^13.3.6",
+    "phpunit/phpunit": "~13.3.6",
     "rector/rector": "^2.3",
     "symplify/easy-coding-standard": "^13.0"
+  },
+  "conflict": {
+    "entropy/entropy": "*",
+    "phpstan/phpstan": ">=2.3.6"
   },
   "autoload": {
     "psr-4": {

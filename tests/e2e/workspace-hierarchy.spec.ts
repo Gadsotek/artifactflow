@@ -1,23 +1,16 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { runAppCommand } from './helpers/app-command';
 
 const baseUrl = (process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:18180').replace(/\/$/u, '');
-const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
-const appCommandTarget = process.env.E2E_APP_COMMAND_TARGET ?? 'run-e2e-app-cmd';
 
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 
-function runAppCommand(appCommand: string): void {
-  if (!['run-e2e-app-cmd', 'run-app-cmd'].includes(appCommandTarget)) {
-    throw new Error('Unsupported e2e app command target.');
-  }
-
-  execFileSync('make', [appCommandTarget, `APP_CMD=${appCommand}`], {
-    cwd: repoRoot,
-    stdio: 'ignore',
-  });
+function createWorkspaceUser(name: string, email: string, password: string): void {
+  runAppCommand(
+    `php artisan artifactflow:create-user --name=${name} --email=${email} --password=${password}`,
+    'Workspace test account creation failed',
+  );
 }
 
 async function login(page: Page, email: string, password: string): Promise<void> {
@@ -172,9 +165,7 @@ test('workspace menu folds branches, opens the current path, and finds folded wo
   const suffix = randomUUID().replaceAll('-', '');
   const email = `workspace-menu-${suffix}@example.test`;
   const password = `af${suffix}`;
-  runAppCommand(
-    `php artisan artifactflow:create-user --name=WorkspaceMenu --email=${email} --password=${password}`,
-  );
+  createWorkspaceUser('WorkspaceMenu', email, password);
   await login(page, email, password);
   await createWorkspace(page, 'Payments', null);
   await createWorkspace(page, 'Swiss payments', 'Payments');
@@ -279,9 +270,7 @@ test('creates, navigates, and reparents a three-level workspace tree', async ({ 
   const childName = `Department ${suffix}`;
   const grandchildName = `Project ${suffix}`;
 
-  runAppCommand(
-    `php artisan artifactflow:create-user --name=WorkspaceHierarchyE2E --email=${email} --password=${password}`,
-  );
+  createWorkspaceUser('WorkspaceHierarchyE2E', email, password);
 
   await login(page, email, password);
   await createWorkspace(page, rootName, null);
@@ -330,9 +319,7 @@ test('Library search includes child pages when scoped to their parent workspace'
   const child = `Accounting export ${suffix}`;
   const title = `Abacus export ${suffix}`;
 
-  runAppCommand(
-    `php artisan artifactflow:create-user --name=WorkspaceSearchE2E --email=${email} --password=${password}`,
-  );
+  createWorkspaceUser('WorkspaceSearchE2E', email, password);
   await login(page, email, password);
   await createWorkspace(page, parent, null);
   await createWorkspace(page, child, parent);
@@ -376,12 +363,8 @@ test('parent membership removal invalidates a loaded descendant preview @artifac
   const grandchildName = `Preview project ${suffix}`;
   const pageTitle = `Inherited preview ${suffix}`;
 
-  runAppCommand(
-    `php artisan artifactflow:create-user --name=HierarchyAdmin${suffix} --email=${adminEmail} --password=${password}`,
-  );
-  runAppCommand(
-    `php artisan artifactflow:create-user --name=${memberName} --email=${memberEmail} --password=${password}`,
-  );
+  createWorkspaceUser(`HierarchyAdmin${suffix}`, adminEmail, password);
+  createWorkspaceUser(memberName, memberEmail, password);
 
   await login(page, adminEmail, password);
   await createWorkspace(page, rootName, null);
@@ -455,12 +438,8 @@ test('reparenting invalidates a loaded preview for a member losing inherited rea
   const pageTitle = `Reparented preview ${suffix}`;
   const markerId = `reparent-preview-${suffix}`;
 
-  runAppCommand(
-    `php artisan artifactflow:create-user --name=HierarchyReparentAdmin${suffix} --email=${adminEmail} --password=${password}`,
-  );
-  runAppCommand(
-    `php artisan artifactflow:create-user --name=HierarchyReparentMember${suffix} --email=${memberEmail} --password=${password}`,
-  );
+  createWorkspaceUser(`HierarchyReparentAdmin${suffix}`, adminEmail, password);
+  createWorkspaceUser(`HierarchyReparentMember${suffix}`, memberEmail, password);
 
   await login(page, adminEmail, password);
   await createWorkspace(page, oldRootName, null);

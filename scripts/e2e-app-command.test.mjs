@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { test } from 'node:test';
 import { runAppCommand } from '../tests/e2e/helpers/app-command.ts';
@@ -16,6 +17,12 @@ function mockCommand(t, run) {
     else process.env.E2E_APP_COMMAND_TARGET = originalTarget;
   });
 }
+
+test('workspace account setup uses the redacting command helper instead of exposing credentials on failure', () => {
+  const spec = readFileSync(new URL('../tests/e2e/workspace-hierarchy.spec.ts', import.meta.url), 'utf8');
+  assert.ok(!spec.includes('node:child_process'), 'A raw command error can expose the test password.');
+  assert.ok(spec.includes("import { runAppCommand } from './helpers/app-command'"));
+});
 
 test('e2e setup captures output privately and uses the isolated Make target', (t) => {
   mockCommand(t, (program, args, options) => {
