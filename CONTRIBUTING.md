@@ -114,6 +114,20 @@ nightly automation check advisories, lock integrity, and the
 New/missing license metadata needs a reviewed package-specific resolution,
 not a broadened allowlist. Redistribution obligations still need human review.
 
+### PHP type coverage compatibility
+
+Composer excludes `entropy/entropy` because its proprietary license falls
+outside the dependency policy. This keeps `tomasvotruba/type-coverage` at
+2.4.1 and the Pest type coverage plugin at 5.0.2. That plugin calls
+`getCollectedData()`, removed in PHPStan 2.3.6, and constructs PHPUnit's
+configuration readers without the event emitter required by PHPUnit 13.4.
+These constraints also limit Larastan and Pest.
+
+Revisit the PHPStan and PHPUnit limits together when a compatible coverage
+plugin satisfies the license policy. Check the resolved lock with
+`make audit`, the Rector dry run, `make stan`, `make type-coverage` and
+`make coverage` before accepting the upgrade.
+
 ### Laravel Rector release metadata
 
 The Composer repository override is limited to the official
