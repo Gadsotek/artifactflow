@@ -59,6 +59,7 @@ use App\Http\Controllers\WorkspaceSettingsController;
 use App\Http\Controllers\XlsxReprocessController;
 use App\Http\Middleware\EnforceCurrentAuthenticationRevision;
 use App\Http\Middleware\EnforceTwoFactorEnrollment;
+use App\Http\Middleware\ReadHtmlEditorSource;
 use App\Http\Middleware\RejectArtifactHostRuntime;
 use App\Http\Middleware\RequireArtifactHostRuntime;
 use App\Http\Middleware\RequireRecentPasswordConfirmation;
@@ -333,7 +334,7 @@ Route::middleware(RejectArtifactHostRuntime::class)->group(function (): void {
             ->middleware('throttle:artifactflow-draft-preview-capabilities')
             ->name('artifact-previews.draft-capabilities.store');
         Route::post('/pages', [PageController::class, 'store'])
-            ->middleware('throttle:artifactflow-page-writes')
+            ->middleware(['throttle:artifactflow-page-writes', ReadHtmlEditorSource::class])
             ->name('pages.store');
         Route::get('/pages/{page}', [PageController::class, 'show'])
             ->middleware('can:view,page')
@@ -404,7 +405,7 @@ Route::middleware(RejectArtifactHostRuntime::class)->group(function (): void {
             ->middleware(['can:hardDelete,page', 'throttle:artifactflow-page-writes'])
             ->name('pages.destroy');
         Route::post('/pages/{page}/versions', [PageVersionController::class, 'store'])
-            ->middleware(['can:update,page', 'throttle:artifactflow-page-writes'])
+            ->middleware(['can:update,page', 'throttle:artifactflow-page-writes', ReadHtmlEditorSource::class])
             ->name('pages.versions.store');
         Route::post('/pages/{page}/pdf/reprocess', PdfReprocessController::class)
             ->middleware(['can:update,page', 'throttle:artifactflow-page-writes'])

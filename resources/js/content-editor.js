@@ -4,8 +4,9 @@ import { EditorView, keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { basicSetup } from 'codemirror';
 import { appCspNonce } from './csp-nonce';
+import './editor-form';
+import { editorLanguage } from './editor-submission';
 import { initialiseRichMarkdownEditor } from './rich-markdown-editor';
-import { initialiseUnsavedGuard } from './editor-unsaved-guard';
 
 const editorTheme = EditorView.theme({
   '&': {
@@ -105,96 +106,14 @@ async function languageExtension(language) {
   return markdown();
 }
 
-function normalisedLanguage(language) {
-  return language === 'html' || language === 'html_artifact' ? 'html' : 'markdown';
-}
-
 function cspNonceExtension() {
   const nonce = appCspNonce();
 
   return nonce ? [EditorView.cspNonce.of(nonce)] : [];
 }
 
-async function showSavedPage(response) {
-  // Prefer a real navigation to the saved page: it resets JS state and
-  // listeners cleanly and keeps history/back-button semantics.
-  if (response.url) {
-    window.location.assign(response.url);
-
-    return;
-  }
-
-  // A followed same-origin fetch always exposes response.url, so this branch is
-  // defensive only. Reload the current page rather than resurrecting the
-  // deprecated document.open/write/close rebuild.
-  window.location.reload();
-}
-
-async function submitContentForm(form, status, concurrencyError) {
-  let response;
-
-  try {
-    response = await fetch(form.action, {
-      method: form.method || 'POST',
-      body: new FormData(form),
-      credentials: 'same-origin',
-      headers: {
-        Accept: 'text/html',
-        'X-Requested-With': 'XMLHttpRequest',
-      },
-    });
-  } catch {
-    if (concurrencyError instanceof HTMLElement) {
-      concurrencyError.textContent =
-        'The page could not be saved. Check your connection and try again.';
-      concurrencyError.hidden = false;
-    }
-
-    if (status instanceof HTMLElement) {
-      status.textContent = 'Save failed';
-    }
-
-    return;
-  }
-
-  if (response.status === 409) {
-    const message = (await response.text()).trim() || 'This page changed since you opened it.';
-
-    if (concurrencyError instanceof HTMLElement) {
-      concurrencyError.textContent = message;
-      concurrencyError.hidden = false;
-    }
-
-    if (status instanceof HTMLElement) {
-      status.textContent = 'Save blocked';
-    }
-
-    return;
-  }
-
-  if (response.ok) {
-    form.dispatchEvent(new Event('artifactflow:editor-saved'));
-    await showSavedPage(response);
-
-    return;
-  }
-
-  const body = (await response.text()).trim();
-  const detail = body === '' ? '' : `: ${body.slice(0, 200)}`;
-
-  if (concurrencyError instanceof HTMLElement) {
-    concurrencyError.textContent = `The page could not be saved (HTTP ${response.status})${detail}`;
-    concurrencyError.hidden = false;
-  }
-
-  if (status instanceof HTMLElement) {
-    status.textContent = `Save failed (HTTP ${response.status})`;
-  }
-}
-
-async function initialiseSourceEditor(form, textarea, mount, language, status, count) {
+function initialiseSourceEditor(form, textarea, mount, status, count) {
   const languageCompartment = new Compartment();
-  const editorLanguage = await languageExtension(language);
 
   const updateCount = (documentText) => {
     if (count instanceof HTMLElement) {
@@ -208,7 +127,7 @@ async function initialiseSourceEditor(form, textarea, mount, language, status, c
     extensions: [
       basicSetup,
       ...cspNonceExtension(),
-      languageCompartment.of(editorLanguage),
+      languageCompartment.of([]),
       EditorView.lineWrapping,
       // CodeMirror gives earlier theme extensions precedence over later ones.
       ...(document.documentElement.classList.contains('dark')
@@ -248,13 +167,14 @@ async function initialiseSourceEditor(form, textarea, mount, language, status, c
   updateCount(view.state.doc);
 
   return {
-    focus() {
+    focus(selection) {
+      if (selection) view.dispatch({ selection, scrollIntoView: true });
       view.requestMeasure();
       view.focus();
     },
-    async setLanguage(nextLanguage) {
+    setLanguage(extension) {
       view.dispatch({
-        effects: languageCompartment.reconfigure(await languageExtension(nextLanguage)),
+        effects: languageCompartment.reconfigure(extension),
       });
     },
     setValue(value) {
@@ -274,7 +194,7 @@ async function initialiseSourceEditor(form, textarea, mount, language, status, c
   };
 }
 
-async function initialiseContentEditor(form) {
+function initialiseContentEditor(form) {
   const textarea = form.querySelector('[data-editor-textarea]');
   const sourceMount = form.querySelector('[data-source-editor-mount]');
   const richMount = form.querySelector('[data-rich-markdown-editor]');
@@ -283,9 +203,17 @@ async function initialiseContentEditor(form) {
     return;
   }
 
+  const focused = textarea.ownerDocument.activeElement === textarea;
+  const backward = textarea.selectionDirection === 'backward';
+  const initialSelection = focused
+    ? {
+        anchor: backward ? textarea.selectionEnd : textarea.selectionStart,
+        head: backward ? textarea.selectionStart : textarea.selectionEnd,
+      }
+    : null;
+
   const status = form.querySelector('[data-editor-status]');
   const count = form.querySelector('[data-editor-count]');
-  const concurrencyError = form.querySelector('[data-concurrency-error]');
   const languageLabel = form.querySelector('[data-editor-language-label]');
   const markdownToolbar = form.querySelector('[data-markdown-toolbar]');
   const viewSwitch = form.querySelector('[data-editor-view-switch]');
@@ -294,33 +222,30 @@ async function initialiseContentEditor(form) {
   const languageSelect = languageSelectName
     ? form.querySelector(`[name="${languageSelectName}"]`)
     : null;
-  const initialLanguage =
-    languageSelect instanceof HTMLSelectElement
-      ? normalisedLanguage(languageSelect.value)
-      : normalisedLanguage(form.dataset.editorLanguage);
   const sourceEditor =
     sourceMount instanceof HTMLElement
-      ? await initialiseSourceEditor(form, textarea, sourceMount, initialLanguage, status, count)
+      ? initialiseSourceEditor(form, textarea, sourceMount, status, count)
       : null;
   const richEditor =
     richMount instanceof HTMLElement
       ? initialiseRichMarkdownEditor(form, textarea, richMount, status, count)
       : null;
-  let activeLanguage = initialLanguage;
+  let activeLanguage = null;
   let activeView = form.dataset.editorLayout === 'source' ? 'source' : 'rich';
-  let presentationInitialised = false;
 
-  const updatePresentation = async (nextLanguage, requestedView = activeView) => {
-    const shouldFocusEditor = presentationInitialised;
-    form.dataset.editorReady = 'false';
-
-    if (presentationInitialised) {
-      if (activeLanguage === 'markdown' && activeView === 'rich' && richEditor !== null) {
-        richEditor.sync();
-      } else if (sourceEditor !== null) {
-        sourceEditor.sync();
-      }
+  const syncEditor = () => {
+    if (activeLanguage === 'markdown' && activeView === 'rich' && richEditor !== null) {
+      richEditor.sync();
+    } else {
+      sourceEditor?.sync();
     }
+  };
+
+  const updatePresentation = async (requestedView = 'rich', selection = null) => {
+    const nextLanguage = editorLanguage(form);
+    const shouldFocusEditor = activeLanguage !== null;
+    form.dataset.editorReady = 'false';
+    if (shouldFocusEditor) syncEditor();
 
     activeLanguage = nextLanguage;
     activeView =
@@ -363,16 +288,26 @@ async function initialiseContentEditor(form) {
 
     if (nextLanguage === 'markdown' && activeView === 'rich' && richEditor !== null) {
       richEditor.activate(textarea.value, shouldFocusEditor);
+      if (selection && !richEditor.restoreSelection(selection) && sourceEditor !== null) {
+        // A source offset inside Markdown syntax has no reliable rich DOM position.
+        return updatePresentation('source', selection);
+      }
     } else if (sourceEditor !== null) {
-      await sourceEditor.setLanguage(nextLanguage);
       sourceEditor.setValue(textarea.value);
 
-      if (shouldFocusEditor) {
-        sourceEditor.focus();
+      if (shouldFocusEditor || selection) {
+        sourceEditor.focus(selection);
       }
     }
 
-    presentationInitialised = true;
+    // The form, current draft and both editors are usable before highlighting
+    // loads. A slow import must never restore an earlier selection or draft.
+    if (sourceEditor !== null) {
+      const extension = await languageExtension(nextLanguage).catch(() => []);
+      if (nextLanguage !== activeLanguage) return;
+      if (nextLanguage !== editorLanguage(form)) return updatePresentation();
+      sourceEditor.setLanguage(extension);
+    }
     form.dataset.editorReady = 'true';
   };
 
@@ -380,8 +315,7 @@ async function initialiseContentEditor(form) {
 
   if (languageSelect instanceof HTMLSelectElement) {
     languageSelect.addEventListener('change', () => {
-      const nextLanguage = normalisedLanguage(languageSelect.value);
-      void updatePresentation(nextLanguage, nextLanguage === 'markdown' ? 'rich' : 'source');
+      void updatePresentation();
     });
   }
 
@@ -390,47 +324,15 @@ async function initialiseContentEditor(form) {
       const requestedView = button.getAttribute('data-editor-view');
 
       if (requestedView === 'rich' || requestedView === 'source') {
-        void updatePresentation(activeLanguage, requestedView);
+        void updatePresentation(requestedView);
       }
     });
   }
 
-  form.addEventListener('submit', (event) => {
-    if (activeLanguage === 'markdown' && activeView === 'rich' && richEditor !== null) {
-      richEditor.sync();
-    } else {
-      sourceEditor?.sync();
-    }
-
-    if (concurrencyError instanceof HTMLElement) {
-      concurrencyError.hidden = true;
-      concurrencyError.textContent = '';
-    }
-
-    if (status instanceof HTMLElement) {
-      status.textContent = 'Saving…';
-    }
-
-    // Creation failures redirect back with one-request flash errors and old
-    // input. A fetch would follow and consume that response before navigating
-    // again, leaving the user on an empty form. Let the browser own the
-    // submission while keeping the editor-to-textarea synchronization above.
-    if (form.hasAttribute('data-native-submit')) {
-      return;
-    }
-
-    if (typeof window.fetch !== 'function') {
-      return;
-    }
-
-    event.preventDefault();
-    void submitContentForm(form, status, concurrencyError);
-  });
-
-  await updatePresentation(initialLanguage, activeView);
-  initialiseUnsavedGuard(form);
+  form.addEventListener('artifactflow:editor-sync', syncEditor);
+  void updatePresentation(activeView, initialSelection);
 }
 
 for (const form of document.querySelectorAll('[data-content-editor]')) {
-  void initialiseContentEditor(form);
+  initialiseContentEditor(form);
 }

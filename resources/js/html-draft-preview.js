@@ -1,3 +1,4 @@
+import { readHtmlFile } from './editor-submission';
 import { creationModeForPageType } from './page-creation-selection';
 
 // The draft preview renders on the isolated artifact origin, exactly like a
@@ -19,7 +20,7 @@ async function previewContent(form, mode, textarea) {
     throw new Error('Choose an HTML file before previewing.');
   }
 
-  return fileInput.files[0].text();
+  return readHtmlFile(fileInput.files[0]);
 }
 
 async function contentClaims(content) {

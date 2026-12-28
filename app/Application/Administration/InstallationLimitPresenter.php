@@ -37,7 +37,7 @@ final readonly class InstallationLimitPresenter
                 label: 'HTML artifact size',
                 description: 'Maximum accepted for one pasted or uploaded HTML artifact version.',
                 value: $values->maxHtmlBytes,
-                maxValue: InstallationLimitCeilings::CONTENT_BYTES,
+                maxValue: $this->settings->htmlCeiling(),
             ),
             $this->byteItem(
                 name: 'artifact_max_bytes',
@@ -100,7 +100,7 @@ final readonly class InstallationLimitPresenter
             displayValue: $this->bytes->format($value),
             unit: 'bytes',
             maxValue: $maxValue,
-            maxDisplayValue: $this->bytes->format($maxValue),
+            maxDisplayValue: $maxValue % (1024 * 1024) === 0 ? $this->bytes->format($maxValue) : $maxValue . ' B',
             displayAmount: $displayAmount,
             displayUnit: $displayUnit,
         );
@@ -116,8 +116,12 @@ final readonly class InstallationLimitPresenter
             'MiB' => 1024 * 1024,
             'KiB' => 1024,
         ] as $unit => $multiplier) {
+            // An unchanged form must never round a configured limit above its ceiling.
             if ($bytes >= $multiplier) {
-                return [$this->formatAmount($bytes / $multiplier), $unit];
+                $amount = $this->formatAmount($bytes / $multiplier);
+                if ((int) round((float) $amount * $multiplier) === $bytes) {
+                    return [$amount, $unit];
+                }
             }
         }
 

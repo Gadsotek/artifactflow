@@ -9,12 +9,14 @@ if (document.querySelector('[data-quick-navigation]')) {
   void import('./library-navigation');
 }
 
-if (document.querySelector('[data-content-editor]')) {
-  void import('./content-editor');
-}
+const contentEditor = document.querySelector('[data-content-editor]');
+const editorFormReady =
+  contentEditor || document.querySelector('[data-create-page-form]')
+    ? import('./editor-form')
+    : Promise.resolve();
 
-if (document.querySelector('[data-create-page-form]')) {
-  void import('./create-page-mode');
+if (contentEditor) {
+  void import('./content-editor');
 }
 
 if (document.querySelector('[data-create-page-category]')) {
@@ -50,7 +52,9 @@ if (document.querySelector('[data-html-draft-preview]')) {
 }
 
 if (document.querySelector('[data-editor-dialog]')) {
-  void import('./editor-dialog');
+  // Capture the original draft before the dialog can expose the textarea.
+  // The full editor can finish loading while the user is already editing.
+  void editorFormReady.then(() => import('./editor-dialog'));
 }
 
 if (document.querySelector('[data-known-user-picker]')) {

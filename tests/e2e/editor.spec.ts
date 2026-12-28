@@ -1064,7 +1064,7 @@ test('a list trapped inside a paragraph still serialises as its own block', asyn
 
 // Regression for the silent-content-loss blocker: an existing Markdown page renders
 // into the default rich view as real DOM nodes (<img>, <table>, <del>, task lists).
-// Saving from rich view serialises that DOM back to Markdown, so any node the
+// Editing the rich view serialises that DOM back to Markdown, so any node the
 // serialiser does not handle is silently dropped or mangled from the new version.
 // Each case seeds the rich editor with the server-rendered HTML and asserts the
 // serialised Markdown round-trips losslessly.
@@ -1220,6 +1220,19 @@ for (const { name, html, source, expected } of [
     const textarea = page.locator('[data-editor-textarea]');
 
     await expect(richEditor).toBeVisible();
+    // Switching views alone now preserves the source. Exercise the serializer
+    // with an actual change so a missing node still fails this regression.
+    await richEditor.evaluate((element) => {
+      const paragraph = document.createElement('p');
+      paragraph.textContent = 'New paragraph';
+      element.append(paragraph);
+      element.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    });
+    await expect(textarea).toHaveValue(expected + '\n\nNew paragraph');
+    await richEditor.evaluate((element) => {
+      element.lastElementChild?.remove();
+      element.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    });
     await sourceButton.click();
     await expect(textarea).toHaveValue(expected);
   });
@@ -1467,7 +1480,11 @@ test('searchable multi-selects and taggable inputs support keyboard-first filter
   await page.locator('[data-taggable-entry]').fill('runbook');
   await page.locator('[data-taggable-entry]').press('Enter');
   await expect(tags).toHaveValue('architecture, runbook');
-  await page.locator('[data-taggable-chip]').filter({ hasText: 'architecture' }).getByRole('button').click();
+  await page
+    .locator('[data-taggable-chip]')
+    .filter({ hasText: 'architecture' })
+    .getByRole('button')
+    .click();
   await expect(tags).toHaveValue('runbook');
 });
 

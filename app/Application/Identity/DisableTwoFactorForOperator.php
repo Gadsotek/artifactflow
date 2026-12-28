@@ -123,7 +123,6 @@ final readonly class DisableTwoFactorForOperator
 
     private function clearInstallationEnforcement(): void
     {
-        $values = $this->settings->current();
         $settings = InstallationSettings::query()
             ->where('scope', InstallationSettings::SCOPE_INSTALLATION)
             ->lockForUpdate()
@@ -131,14 +130,16 @@ final readonly class DisableTwoFactorForOperator
 
         if (!$settings instanceof InstallationSettings) {
             $settings = new InstallationSettings();
+            $settings->forceFill($this->settings->current()->toPersistenceArray() + [
+                'scope' => InstallationSettings::SCOPE_INSTALLATION,
+            ]);
         }
 
-        $settings->forceFill(array_replace($values->toPersistenceArray(), [
-            'scope' => InstallationSettings::SCOPE_INSTALLATION,
+        $settings->forceFill([
             'two_factor_required_for_system_admins' => false,
             'two_factor_required_for_all_users' => false,
             'updated_by_user_uid' => null,
-        ]))->save();
+        ])->save();
 
         $event = $this->events->record(
             eventType: DomainEventType::InstallationTwoFactorEnforcementOperatorDisabled,

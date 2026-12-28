@@ -6,9 +6,8 @@ namespace App\Application\Administration;
 
 final class InstallationLimitCeilings
 {
-    // Keep configurable writes inside the production edge's 6 MB multipart cap
-    // and PHP's larger request limits. Raising this requires coordinating every
-    // request-body boundary and its browser-level regression first.
+    // Markdown and image writes retain their fixed ceiling. HTML is bounded
+    // by the operator's PAGE_HTML_MAX_BYTES and the shared read ceiling.
     public const int CONTENT_BYTES = 5 * 1024 * 1024;
     public const int ARTIFACT_READ_BYTES = 64 * 1024 * 1024;
     public const int WORKSPACE_STORAGE_BYTES = 10 * 1024 * 1024 * 1024;

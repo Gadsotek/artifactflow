@@ -1,3 +1,4 @@
+import { setSourceActive } from './editor-submission';
 import { creationModeForPageType } from './page-creation-selection';
 
 function titleFromFilename(filename) {
@@ -19,6 +20,7 @@ function initialiseCreatePageMode(form) {
   const xlsxFileInput = form.querySelector('input[name="xlsx_file"]');
   const docxFileInput = form.querySelector('input[name="docx_file"]');
   const contentFields = form.querySelector('[data-create-page-content-fields]');
+  const content = form.querySelector('[data-editor-textarea]');
   const htmlUploadFields = form.querySelector('[data-create-page-upload-fields]');
   const imageUploadFields = form.querySelector('[data-create-page-image-upload-fields]');
   const pdfUploadFields = form.querySelector('[data-create-page-pdf-upload-fields]');
@@ -63,30 +65,16 @@ function initialiseCreatePageMode(form) {
     const isXlsxUpload = type.value === 'xlsx' && mode.value === 'xlsx_upload';
     const isDocxUpload = type.value === 'docx' && mode.value === 'docx_upload';
 
-    contentFields.hidden =
-      isHtmlUpload || isImageUpload || isPdfUpload || isXlsxUpload || isDocxUpload;
-    htmlUploadFields.hidden = !isHtmlUpload;
-    imageUploadFields.hidden = !isImageUpload;
-    if (pdfUploadFields instanceof HTMLElement) {
-      pdfUploadFields.hidden = !isPdfUpload;
-    }
-    if (xlsxUploadFields instanceof HTMLElement) {
-      xlsxUploadFields.hidden = !isXlsxUpload;
-    }
-    if (docxUploadFields instanceof HTMLElement) {
-      docxUploadFields.hidden = !isDocxUpload;
-    }
-    htmlFileInput.required = isHtmlUpload;
-    imageFileInput.required = isImageUpload;
-    if (pdfFileInput instanceof HTMLInputElement) {
-      pdfFileInput.required = isPdfUpload;
-    }
-    if (xlsxFileInput instanceof HTMLInputElement) {
-      xlsxFileInput.required = isXlsxUpload;
-    }
-    if (docxFileInput instanceof HTMLInputElement) {
-      docxFileInput.required = isDocxUpload;
-    }
+    setSourceActive(
+      contentFields,
+      content,
+      mode.value === 'markdown' || mode.value === 'html_paste',
+    );
+    setSourceActive(htmlUploadFields, htmlFileInput, isHtmlUpload);
+    setSourceActive(imageUploadFields, imageFileInput, isImageUpload);
+    setSourceActive(pdfUploadFields, pdfFileInput, isPdfUpload);
+    setSourceActive(xlsxUploadFields, xlsxFileInput, isXlsxUpload);
+    setSourceActive(docxUploadFields, docxFileInput, isDocxUpload);
   };
 
   type.addEventListener('change', () => {

@@ -677,6 +677,124 @@ final class PageCreationHttpTest extends TestCase
         $this->assertSame(1, substr_count((string) $detailResponse->getContent(), 'target="_blank"'));
     }
 
+    public function test_html_limit_changed_while_creating_returns_an_error_without_redirecting_or_flashing_the_draft(): void
+    {
+        Storage::fake('artifacts');
+        $editor = $this->createUser('Editor User', 'changed-html-limit@example.test');
+        $workspace = app(CreateSharedWorkspace::class)->handle($editor, 'Design Team');
+        config(['pages.max_html_bytes' => 8 * 1024 * 1024]);
+        $this->actingAs($editor)->get('/pages/create')->assertOk()->assertSee('data-html-max-bytes="8388608"', false);
+
+        $limit = 6 * 1024 * 1024;
+        config(['pages.max_html_bytes' => $limit]);
+        $source = str_pad('<p>Keep this draft</p>', $limit + 1, ' ');
+        $fields = [
+            'workspace_uid' => $workspace->uid,
+            'type' => 'html_artifact',
+            'mode' => 'html_paste',
+            'title' => 'Changing limit',
+            'status' => 'draft',
+        ];
+        $this->withHeader('Accept', 'application/json');
+        $this->post('/pages', $fields + ['html_source' => UploadedFile::fake()->createWithContent('editor.html', $source)])
+            ->assertUnprocessable()->assertJsonValidationErrors('content')->assertSessionMissing('_old_input');
+        $this->assertDatabaseCount('pages', 0);
+
+        $retry = $this->post('/pages', $fields + [
+            'html_source' => UploadedFile::fake()->createWithContent('editor.html', substr($source, 0, $limit)),
+        ]);
+        $page = Page::query()->sole();
+        $retry->assertCreated()->assertExactJson([
+            'saved' => true,
+            'page_uid' => $page->uid,
+            'url' => route('pages.show', $page, false),
+        ]);
+        $this->assertDatabaseCount('page_versions', 1);
+    }
+
+    public function test_html_limit_editor_bytes_round_trip_for_paste_and_edit_with_explicit_save_confirmation(): void
+    {
+        Storage::fake('artifacts');
+        $editor = $this->createUser('Editor User', 'html-bytes@example.test');
+        $workspace = app(CreateSharedWorkspace::class)->handle($editor, 'Design Team');
+        $source = "<html>\n<p>Old café</p>\n</html>\n";
+        $edited = str_replace('Old', 'New', $source);
+        config(['pages.max_html_bytes' => strlen($source)]);
+        $this->actingAs($editor)->get('/pages/create')
+            ->assertOk()->assertSee('data-html-max-bytes="' . strlen($source) . '"', false);
+        $fields = [
+            'workspace_uid' => $workspace->uid,
+            'type' => 'html_artifact',
+            'mode' => 'html_paste',
+            'status' => 'draft',
+            'html_source' => UploadedFile::fake()->createWithContent('editor.html', $source),
+        ];
+
+        $this->actingAs($editor)->post('/pages', $fields)
+            ->assertSessionHasErrors('title')->assertSessionHasInput('content', $source);
+        $this->post('/pages', $fields + ['title' => 'Source bytes'])->assertSessionHasNoErrors();
+        $first = PageVersion::query()->sole();
+        $this->assertSame(PageVersionSource::Editor, $first->source);
+        $this->assertSame($source, Storage::disk('artifacts')->get($first->content_storage_path));
+
+        $url = "/pages/{$first->page_uid}/versions";
+        $edit = ['mode' => 'editor', 'base_version_uid' => $first->uid];
+        $this->withHeader('Accept', 'application/json');
+        foreach ([$edited . '!', 'plain text', "<p>\x00</p>", "<p>\xff</p>"] as $invalid) {
+            $this->post($url, $edit + ['html_source' => UploadedFile::fake()->createWithContent('editor.html', $invalid)])
+                ->assertUnprocessable()->assertJsonValidationErrors('content');
+        }
+        $this->post($url, $edit + ['html_source' => $fields['html_source'], 'content' => $edited])
+            ->assertUnprocessable()->assertJsonValidationErrors('content');
+        $this->assertDatabaseCount('page_versions', 1);
+        $edit['html_source'] = UploadedFile::fake()->createWithContent('editor.html', $edited);
+        $response = $this->post($url, $edit)->assertOk();
+        $second = PageVersion::query()->where('version_number', 2)->sole();
+        $response->assertExactJson(['saved' => true, 'version_uid' => $second->uid]);
+        $this->assertSame(PageVersionSource::Editor, $second->source);
+        $this->assertSame($edited, Storage::disk('artifacts')->get($second->content_storage_path));
+        $this->post($url, $edit)->assertConflict();
+        $this->assertDatabaseCount('page_versions', 2);
+    }
+
+    public function test_html_limit_accepts_a_large_self_contained_report_and_rejects_one_extra_byte(): void
+    {
+        Storage::fake('artifacts');
+        $editor = $this->createUser('Editor User', 'large-html@example.test');
+        $workspace = app(CreateSharedWorkspace::class)->handle($editor, 'Design Team');
+        $html = '<!doctype html><html><body><h1>Quarterly report</h1><img src="data:image/png;base64,'
+            . str_repeat('A', 5 * 1024 * 1024) . '"></body></html>';
+        $fields = [
+            'workspace_uid' => $workspace->uid,
+            'type' => 'html_artifact',
+            'title' => 'Quarterly report',
+            'status' => 'draft',
+        ];
+
+        $this->actingAs($editor)->post('/pages', $fields + ['mode' => 'html_paste', 'content' => $html])
+            ->assertSessionHasErrors('content');
+        config(['pages.max_html_bytes' => strlen($html)]);
+        $this->post('/pages', $fields + [
+            'mode' => 'html_upload',
+            'html_file' => UploadedFile::fake()->createWithContent('report.html', $html . '!'),
+        ])->assertSessionHasErrors('html_file');
+        $this->post('/pages', $fields + [
+            'mode' => 'html_upload',
+            'html_file' => UploadedFile::fake()->createWithContent('report.html', $html),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $version = PageVersion::query()->sole();
+        $this->assertSame($html, Storage::disk('artifacts')->get($version->content_storage_path));
+        $this->assertStringContainsString('Quarterly report', (string) $version->extracted_text);
+
+        config(['app.runtime_role' => 'artifact-host', 'pages.max_html_bytes' => 1024]);
+        $url = app(ArtifactPreviewUrl::class)->temporaryUrl(Page::query()->sole(), $version);
+        $this->withHeaders(['Sec-Fetch-Dest' => 'iframe'])->get($url)
+            ->assertOk()
+            ->assertSee('data-artifactflow-preview-guard', false)
+            ->assertSee('Quarterly report');
+    }
+
     public function test_uploaded_html_artifact_persists_category_tags_and_status(): void
     {
         Storage::fake('artifacts');

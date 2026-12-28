@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Application\Diagnostics;
 
-use App\Application\Administration\InstallationLimitCeilings;
+use App\Application\Administration\InstallationLimitSettings;
 use App\Application\Http\BoundedResponseReader;
 use App\Application\Identity\TurnstileConfiguration;
+use App\Application\Installation\InstallationReadiness;
 use App\Application\PageCatalog\ImageArtifactLimits;
 use App\Application\PageCatalog\ImageNormalizationConfiguration;
 use App\Application\PageCatalog\ImageParserTimeouts;
 use App\Infrastructure\Cache\RateLimiterCacheConfiguration;
+use App\Infrastructure\Security\ArtifactRequestLimits;
 use App\Infrastructure\Security\OriginNormalizer;
 use App\Infrastructure\Security\PreviousApplicationKeyConfiguration;
 use App\Infrastructure\Security\ProductionSecurityConfiguration;
@@ -18,6 +20,7 @@ use App\Infrastructure\Security\SecretStrength;
 use App\Infrastructure\Security\SecurityInvariants;
 use App\Infrastructure\Security\UnixSocketPath;
 use Illuminate\Contracts\Config\Repository;
+use PDOException;
 
 /**
  * Read-only preflight that mirrors the invariants ProductionSecurityConfiguration
@@ -40,6 +43,8 @@ final readonly class DeploymentDoctor
         ?RateLimiterCacheConfiguration $rateLimiterCache = null,
         ?SecurityInvariants $invariants = null,
         ?ProcessorHealthProbe $processorHealthProbe = null,
+        private ?InstallationReadiness $readiness = null,
+        private ?InstallationLimitSettings $installationLimits = null,
     ) {
         $this->rateLimiterCache = $rateLimiterCache ?? new RateLimiterCacheConfiguration($config);
         $this->invariants = $invariants ?? new SecurityInvariants($config);
@@ -1397,50 +1402,26 @@ final readonly class DeploymentDoctor
 
     private function artifactReadLimitCheck(): DoctorCheck
     {
-        $read = $this->positiveInt('pages.artifact_max_bytes');
-        $write = $this->positiveInt('pages.max_html_bytes');
-        $markdownWrite = $this->positiveInt('pages.max_markdown_bytes');
-        $imageWrite = $this->positiveInt('pages.max_image_bytes');
+        $problem = ArtifactRequestLimits::configurationProblem($this->config);
 
-        if ($read === null || $write === null || $markdownWrite === null || $imageWrite === null) {
-            return $this->fail('artifact_limits', 'Artifact size limits', 'Artifact, HTML, Markdown, and image byte limits must be positive integers.');
+        // Startup only uses deployment defaults. The app-role doctor can also
+        // check stored settings once the installation is ready.
+        if ($problem === null && $this->string('app.runtime_role') === 'app'
+            && $this->readiness !== null && $this->installationLimits !== null) {
+            try {
+                if (!$this->readiness->webSchemaIsReady()) {
+                    return $this->warn('artifact_limits', 'Artifact size limits', 'Deployment limits fit. Check saved limits again after migration.');
+                }
+
+                $problem = ArtifactRequestLimits::configurationProblem($this->config, $this->installationLimits->current());
+            } catch (PDOException) {
+                return $this->warn('artifact_limits', 'Artifact size limits', 'Deployment limits fit. Saved limits could not be read.');
+            }
         }
 
-        if ($write > InstallationLimitCeilings::CONTENT_BYTES) {
-            return $this->fail(
-                'artifact_limits',
-                'Artifact size limits',
-                'HTML write limit must not exceed the production HTTP request envelope.',
-            );
-        }
-
-        if ($markdownWrite > InstallationLimitCeilings::CONTENT_BYTES) {
-            return $this->fail(
-                'artifact_limits',
-                'Artifact size limits',
-                'Markdown write limit must not exceed the HTTP request envelope.',
-            );
-        }
-
-        if ($imageWrite > InstallationLimitCeilings::CONTENT_BYTES) {
-            return $this->fail(
-                'artifact_limits',
-                'Artifact size limits',
-                'Image write limit must not exceed the production HTTP request envelope.',
-            );
-        }
-
-        $largestWrite = max($write, $markdownWrite, $imageWrite);
-
-        if ($read < $largestWrite) {
-            return $this->fail(
-                'artifact_limits',
-                'Artifact size limits',
-                'Artifact read limit must be greater than or equal to every content write limit.',
-            );
-        }
-
-        return $this->pass('artifact_limits', 'Artifact size limits', sprintf('Read %d >= largest write %d bytes.', $read, $largestWrite));
+        return $problem !== null
+            ? $this->fail('artifact_limits', 'Artifact size limits', $problem)
+            : $this->pass('artifact_limits', 'Artifact size limits', 'Read and request limits cover the configured content types.');
     }
 
     private function httpsOriginsCheck(bool $production): DoctorCheck

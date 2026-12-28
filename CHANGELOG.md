@@ -4,6 +4,21 @@ All notable changes to ArtifactFlow will be documented here.
 
 Review each release's upgrade notes before updating an installation.
 
+## Unreleased
+
+- Update `league/commonmark` from 2.11.5 to 2.12.0 and
+  `egulias/email-validator` from 4.0.5 to 4.0.7 to resolve Composer audit
+  findings. [#352](https://github.com/Gadsotek/artifactflow/issues/352)
+- Operators can [raise the HTML limit](docs/operations/configuration.md#larger-html-reports)
+  above the 5 MiB default. Apply the database migration before serving the
+  updated release. Startup, Doctor and Administration check request capacity.
+  Pasted HTML uses the same bytes for preview and saving. Failed editor
+  saves keep unsaved changes in the editor.
+  [#351](https://github.com/Gadsotek/artifactflow/issues/351)
+- HTML and Markdown editors keep the selection during startup and prevent
+  edits while a confirmed save reloads the page. Switching views or saving
+  only a change summary preserves the original Markdown source.
+
 ## v1.1.5 — 2026-12-26
 
 This security update fixes two CPU exhaustion issues in Carbon. It also lets

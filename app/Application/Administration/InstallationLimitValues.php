@@ -29,8 +29,8 @@ final readonly class InstallationLimitValues
             throw new DomainRuleViolation('Markdown write limit must not exceed the HTTP request envelope.');
         }
 
-        if ($this->maxHtmlBytes > InstallationLimitCeilings::CONTENT_BYTES) {
-            throw new DomainRuleViolation('HTML write limit must not exceed the production HTTP request envelope.');
+        if ($this->maxHtmlBytes > InstallationLimitCeilings::ARTIFACT_READ_BYTES) {
+            throw new DomainRuleViolation('HTML write limit must not exceed the artifact read ceiling.');
         }
 
         if ($this->artifactMaxBytes < max($this->maxHtmlBytes, $this->maxMarkdownBytes)) {

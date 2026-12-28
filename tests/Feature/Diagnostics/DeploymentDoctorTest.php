@@ -759,16 +759,68 @@ final class DeploymentDoctorTest extends TestCase
         $this->assertSame(DoctorCheckStatus::Fail, $this->check($report->checks, 'reverb')->status);
     }
 
-    public function test_doctor_fails_when_html_writes_exceed_the_production_http_request_envelope(): void
+    public function test_doctor_rejects_an_oversized_read_ceiling_even_with_a_small_html_limit(): void
     {
-        $report = (new DeploymentDoctor($this->config('production', array_merge($this->hardenedProductionConfig(), [
-            'pages.max_html_bytes' => 5 * 1024 * 1024 + 1,
-            'pages.artifact_max_bytes' => 10 * 1024 * 1024,
-        ]))))->run();
-
-        $check = $this->check($report->checks, 'artifact_limits');
+        $config = $this->config('production', array_merge($this->hardenedProductionConfig(), [
+            'pages.artifact_max_bytes' => 67108865,
+        ]));
+        $check = $this->check((new DeploymentDoctor($config))->run()->checks, 'artifact_limits');
         $this->assertSame(DoctorCheckStatus::Fail, $check->status);
-        $this->assertStringContainsString('production HTTP request envelope', $check->detail);
+        $this->assertStringContainsString('ARTIFACT_MAX_BYTES', $check->detail);
+    }
+
+    public function test_doctor_checks_the_configured_html_limit_against_both_edge_limits(): void
+    {
+        $config = $this->config('production', array_merge($this->hardenedProductionConfig(), [
+            'pages.max_html_bytes' => 6 * 1024 * 1024,
+            'pages.artifact_max_bytes' => 10 * 1024 * 1024,
+        ]));
+        $doctor = new DeploymentDoctor($config);
+
+        $check = $this->check($doctor->run()->checks, 'artifact_limits');
+        $this->assertSame(DoctorCheckStatus::Fail, $check->status);
+        $this->assertStringContainsString('ARTIFACT_DRAFT_PREVIEW_MAX_BODY', $check->detail);
+
+        $config->set('pages.draft_preview_max_body', '7MB');
+        $this->assertSame(DoctorCheckStatus::Pass, $this->check($doctor->run()->checks, 'artifact_limits')->status);
+
+        $config->set('pages.caddy_max_body', '6MiB');
+        $check = $this->check($doctor->run()->checks, 'artifact_limits');
+        $this->assertSame(DoctorCheckStatus::Fail, $check->status);
+        $this->assertStringContainsString('CADDY_MAX_BODY', $check->detail);
+
+        $config->set('pages.max_html_bytes', '6MiB');
+        $check = $this->check($doctor->run()->checks, 'artifact_limits');
+        $this->assertSame(DoctorCheckStatus::Fail, $check->status);
+        $this->assertStringContainsString('PAGE_HTML_MAX_BYTES', $check->detail);
+    }
+
+    public function test_doctor_checks_shared_limits_independently_of_the_html_limit(): void
+    {
+        $mib = 1024 * 1024;
+        $config = $this->config('production', array_merge($this->hardenedProductionConfig(), [
+            'pages.max_html_bytes' => $mib,
+            'pages.max_markdown_bytes' => 5 * $mib,
+            'pages.max_image_bytes' => 5 * $mib,
+            'pages.artifact_max_bytes' => 10 * $mib,
+            'pages.caddy_max_body' => '2MiB',
+            'pages.draft_preview_max_body' => '2MiB',
+        ]));
+        $doctor = new DeploymentDoctor($config);
+        $check = $this->check($doctor->run()->checks, 'artifact_limits');
+        $this->assertSame(DoctorCheckStatus::Fail, $check->status);
+        $this->assertStringContainsString('CADDY_MAX_BODY', $check->detail);
+        $config->set('pages.caddy_max_body', '7MiB');
+        $this->assertSame(DoctorCheckStatus::Pass, $this->check($doctor->run()->checks, 'artifact_limits')->status);
+
+        foreach (['pdf_processor.enabled', 'xlsx_processor.enabled', 'docx_processor.enabled'] as $setting) {
+            $config->set($setting, true);
+            $this->assertSame(DoctorCheckStatus::Fail, $this->check($doctor->run()->checks, 'artifact_limits')->status);
+            $config->set('pages.caddy_max_body', '14MiB');
+            $this->assertSame(DoctorCheckStatus::Pass, $this->check($doctor->run()->checks, 'artifact_limits')->status);
+            $config->set($setting, false);
+            $config->set('pages.caddy_max_body', '7MiB');
+        }
     }
 
     public function test_doctor_fails_when_image_writes_exceed_the_production_http_request_envelope(): void

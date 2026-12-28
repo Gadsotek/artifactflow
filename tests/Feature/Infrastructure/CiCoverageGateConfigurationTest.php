@@ -81,6 +81,17 @@ final class CiCoverageGateConfigurationTest extends TestCase
         $this->assertStringContainsString('pcov.directory=/var/www/html/app', $pcovIni);
     }
 
+    public function test_html_limit_editor_regressions_run_in_local_and_hosted_quality_gates(): void
+    {
+        $package = $this->readProjectFile('package.json');
+        $this->assertStringContainsString('"test:editor": "node --test scripts/editor-submission.test.mjs"', $package);
+        $this->assertMatchesRegularExpression('/"lint:js": "[^"]*npm run test:editor/', $package);
+        $this->assertMatchesRegularExpression('/"build": "[^"]*npm run test:editor/', $package);
+        $this->assertStringContainsString('npm run lint:js', $this->readProjectFile('Makefile'));
+        $this->assertStringContainsString('run: npm run build', $this->readProjectFile('.github/workflows/ci.yml'));
+        $this->assertStringContainsString('COPY scripts/editor-submission.test.mjs', $this->readProjectFile('Dockerfile'));
+    }
+
     public function test_js_lint_and_format_tooling_is_configured(): void
     {
         $packageJson = $this->readProjectFile('package.json');

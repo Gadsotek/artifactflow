@@ -79,6 +79,9 @@ release that was downloaded but never started.
 Pin deployed images by digest and [verify their attestations](verification.md#verifying-release-images).
 Keep PDF/XLSX/DOCX default-off until [processor enablement](processors.md) is complete.
 
+For HTML artifacts above 5 MiB, [configure the HTML, PHP and Caddy limits together](configuration.md#larger-html-reports)
+and verify the body limits at any upstream proxy.
+
 ## Cookies, proxies, and TLS
 
 Cookies ignore ports. Use different hostnames and host-only app cookies.

@@ -24,6 +24,7 @@ use App\Http\Support\PdfProcessingRejectionResponse;
 use App\Http\Support\XlsxProcessingRejectionResponse;
 use App\Models\Page;
 use App\Models\PageVersion;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -40,11 +41,11 @@ final class PageVersionController
         StorePageVersionRequest $request,
         Page $page,
         UpdatePageContent $updatePageContent,
-    ): RedirectResponse|Response {
+    ): JsonResponse|RedirectResponse|Response {
         $user = $this->authenticatedUser($request);
 
         try {
-            $updatePageContent->handle($user, new UpdatePageContentCommand(
+            $version = $updatePageContent->handle($user, new UpdatePageContentCommand(
                 pageUid: $page->uid,
                 content: $request->pageContent(),
                 source: $request->versionSource(),
@@ -93,6 +94,10 @@ final class PageVersionController
             throw ValidationException::withMessages([
                 $field => $exception->getMessage(),
             ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['saved' => true, 'version_uid' => $version->uid]);
         }
 
         return redirect()->route('pages.show', $page);

@@ -515,11 +515,23 @@ function serialiseNode(node, inLinkText = false) {
 }
 
 export function markdownFromRichEditor(editor) {
-  return [...editor.childNodes]
-    .map((node) => serialiseNode(node))
-    .join('')
-    .replace(/\n{3,}/gu, '\n\n')
-    .trim();
+  // Collapse separators between blocks only. A document-wide replacement
+  // would also remove blank lines from the contents of fenced code blocks.
+  const parts = [];
+  let breaks = 0;
+  for (const node of editor.childNodes) {
+    const block = serialiseNode(node);
+    let start = 0;
+    let end = block.length;
+    while (block[start] === '\n') start++;
+    breaks += start;
+    if (start === end) continue;
+
+    while (block[end - 1] === '\n') end--;
+    parts.push('\n'.repeat(Math.min(breaks, 2)), block.slice(start, end));
+    breaks = block.length - end;
+  }
+  return parts.join('').trim();
 }
 
 function selectionInside(editor) {
@@ -2083,7 +2095,9 @@ function replaceSelectedLinkText(editor, event) {
 }
 
 export function initialiseRichMarkdownEditor(form, textarea, editor, status, count) {
-  let lastMarkdownSource = textarea.value;
+  // The server rendered the original source. The user may have edited the
+  // textarea while this module was loading.
+  let lastMarkdownSource = textarea.defaultValue;
   let mermaidTimer;
 
   editor.dataset.editorEnhanced = 'true';
@@ -2105,8 +2119,15 @@ export function initialiseRichMarkdownEditor(form, textarea, editor, status, cou
     }
   };
 
+  // Rendering is lossy (for example, reference definitions have no DOM node).
+  // Compare the rich view with its own initial representation, never with the
+  // original source. Viewing a draft or saving a summary must not rewrite it.
+  let lastRichMarkdown = markdownFromRichEditor(editor);
   const sync = () => {
     const markdown = markdownFromRichEditor(editor);
+    if (markdown === lastRichMarkdown) return textarea.value;
+
+    lastRichMarkdown = markdown;
     textarea.value = markdown;
     lastMarkdownSource = markdown;
     updateCount(markdown);
@@ -2138,12 +2159,32 @@ export function initialiseRichMarkdownEditor(form, textarea, editor, status, cou
     prepareCodeBlocks(editor);
     prepareMermaidBlocks(editor);
     lastMarkdownSource = source;
+    lastRichMarkdown = markdownFromRichEditor(editor);
     updateCount(source);
     if (shouldFocus) {
       editor.focus();
     }
 
     void renderMermaid(editor);
+  };
+
+  const restoreSelection = ({ anchor, head }) => {
+    const text = editor.querySelector(':scope > p:only-child')?.firstChild;
+    const selection = window.getSelection();
+    if (text instanceof Text && text.data === lastMarkdownSource && selection) {
+      editor.focus();
+      selection.setBaseAndExtent(text, anchor, text, head);
+      return true;
+    }
+
+    // At the end of a formatted paragraph, place the caret after the inline
+    // formatting. Other offsets may include invisible Markdown delimiters.
+    if (anchor !== head || head !== lastMarkdownSource.length) return false;
+    let tail = editor.lastElementChild;
+    while (tail?.matches('ul, ol, blockquote')) tail = tail.lastElementChild;
+    if (!tail?.matches('p, li, h1, h2, h3, h4, h5, h6')) return false;
+    placeCaretAtEnd(tail);
+    return true;
   };
 
   editor.addEventListener('paste', (event) => {
@@ -2313,7 +2354,6 @@ export function initialiseRichMarkdownEditor(form, textarea, editor, status, cou
 
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        sync();
         form.requestSubmit();
       }
     },
@@ -2443,16 +2483,8 @@ export function initialiseRichMarkdownEditor(form, textarea, editor, status, cou
     });
   }
 
-  form.addEventListener('submit', () => {
-    sync();
-
-    if (status instanceof HTMLElement) {
-      status.textContent = 'Saving…';
-    }
-  });
-
   updateCount(textarea.value);
   void renderMermaid(editor);
 
-  return { activate, sync };
+  return { activate, restoreSelection, sync };
 }

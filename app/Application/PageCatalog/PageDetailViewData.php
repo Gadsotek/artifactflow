@@ -90,6 +90,7 @@ final readonly class PageDetailViewData
      *     renderedEditorMarkdown: string|null,
      *     renderedMarkdown: string|null,
      *     sourcePreview: string|null,
+     *     editorLineEnding: string,
      *     tags: list<Tag>,
      *     version: PageVersion|null,
      *     versions: list<PageVersion>,
@@ -208,11 +209,29 @@ final readonly class PageDetailViewData
             'renderedEditorMarkdown' => $content->renderedEditorMarkdown,
             'renderedMarkdown' => $content->renderedMarkdown,
             'sourcePreview' => $content->sourcePreview,
+            'editorLineEnding' => $this->editorLineEnding($content->sourcePreview),
             'tags' => $tags,
             'version' => $content->version,
             'versions' => $versions,
             'workspace' => Workspace::query()->find($page->workspace_uid),
         ];
+    }
+
+    // Textareas and CodeMirror expose LF. Keep a uniform source convention
+    // separately so an ordinary edit does not silently rewrite every line.
+    private function editorLineEnding(?string $source): string
+    {
+        if ($source === null || !str_contains($source, "\r")) {
+            return 'lf';
+        }
+
+        if (!str_contains($source, "\n")) {
+            return 'cr';
+        }
+
+        $pairs = substr_count($source, "\r\n");
+
+        return $pairs === substr_count($source, "\r") && $pairs === substr_count($source, "\n") ? 'crlf' : 'lf';
     }
 
     /**

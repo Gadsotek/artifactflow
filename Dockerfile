@@ -75,6 +75,7 @@ WORKDIR /app
 
 COPY package*.json vite.config.js ./
 COPY resources ./resources
+COPY scripts/editor-submission.test.mjs ./scripts/
 
 RUN if [ -f package-lock.json ]; then \
       npm ci --no-audit --no-fund; \
