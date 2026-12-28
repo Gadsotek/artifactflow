@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
@@ -39,6 +40,399 @@ async function login(page: Page, email: string, password: string): Promise<void>
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/dashboard$/u);
 }
+
+async function loginHtmlEditor(page: Page) {
+  const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
+  const email = `large-html-${suffix}@example.test`;
+  const password = `af${randomUUID().replaceAll('-', '')}`;
+  runAppCommand(
+    `php artisan artifactflow:create-user --name=LargeHtmlE2E --email=${email} --password=${password}`,
+    'Failed to prepare the large HTML account.',
+  );
+  await login(page, email, password);
+  return suffix;
+}
+
+async function openLargeHtmlForm(page: Page) {
+  const suffix = await loginHtmlEditor(page);
+  await page.goto(`${baseUrl}/pages/create`, { waitUntil: 'domcontentloaded' });
+  const form = page.locator('[data-create-page-form]');
+  await expect(form).toHaveAttribute('data-create-page-mode-ready', 'true');
+  await expect(form).toHaveAttribute('data-html-draft-preview-ready', 'true');
+  await expect(form).toHaveAttribute('data-editor-ready', 'true');
+  await form.locator('select[name="type"]').selectOption('html_artifact');
+  await expect(form.locator('select[name="mode"]')).toHaveValue('html_upload');
+  await form.locator('input[name="title"]').fill(`Large HTML ${suffix}`);
+  await expect(form).toHaveAttribute('data-editor-language', 'html');
+  await expect(form).toHaveAttribute('data-editor-ready', 'true');
+  return form;
+}
+
+async function holdRequest(page: Page, url: string | RegExp) {
+  const gate = Promise.withResolvers<void>();
+  const requested = page.waitForRequest(url);
+  await page.route(
+    url,
+    async (route) => {
+      await gate.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  return { requested, release: gate.resolve };
+}
+
+test('a confirmed HTML creation stays locked during slow navigation', async ({ page }) => {
+  const form = await openLargeHtmlForm(page);
+  await form.locator('input[name="html_file"]').setInputFiles({
+    name: 'once.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from('<p>Only once</p>'),
+  });
+  let posts = 0;
+  let created = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/pages') posts++;
+  });
+  page.on('response', (response) => {
+    if (response.status() === 201 && new URL(response.url()).pathname === '/pages') created++;
+  });
+
+  // Playwright waits for pending navigation before evaluating in the old
+  // document. Arm the probe now and let the page report from the next task,
+  // after the submit handler's finally block has run.
+  type RepeatSubmit = { inert: boolean; canceled: boolean };
+  let repeat: RepeatSubmit | undefined;
+  await page.exposeFunction('reportRepeatSubmit', (result: RepeatSubmit) => {
+    repeat = result;
+  });
+  await form.evaluate((editor: HTMLFormElement) => {
+    editor.addEventListener(
+      'artifactflow:editor-saved',
+      () => {
+        setTimeout(() => {
+          const inert = editor.inert;
+          let canceled = false;
+          editor.addEventListener(
+            'submit',
+            (event) => {
+              canceled = event.defaultPrevented;
+            },
+            { once: true },
+          );
+          editor.requestSubmit();
+          const probe = window as Window & {
+            reportRepeatSubmit(result: RepeatSubmit): Promise<void>;
+          };
+          void probe.reportRepeatSubmit({ inert, canceled });
+        }, 0);
+      },
+      { once: true },
+    );
+  });
+
+  const save = page.getByRole('button', { name: 'Save page' });
+  await save.scrollIntoViewIfNeeded();
+  const box = await save.boundingBox();
+  if (!box) throw new Error('Save page is not visible.');
+  const clickSave = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const target = /\/pages\/[0-9a-hjkmnp-tv-z]{26}$/iu;
+  const navigation = await holdRequest(page, target);
+  try {
+    await clickSave();
+    expect((await navigation.requested).isNavigationRequest()).toBe(true);
+    await expect.poll(() => repeat).toEqual({ inert: true, canceled: true });
+    await clickSave();
+  } finally {
+    navigation.release();
+  }
+  await expect(page).toHaveURL(target);
+  expect(posts).toBe(1);
+  expect(created).toBe(1);
+});
+
+function editorAssetPath(entry: string) {
+  const manifest = JSON.parse(
+    readFileSync(new URL('../../public/build/manifest.json', import.meta.url), 'utf8'),
+  );
+  return `**/build/${manifest[entry].file}`;
+}
+
+async function checkRejectedUpload(page: Page) {
+  const form = page.locator('[data-create-page-form]');
+  await form.locator('select[name="mode"]').selectOption('html_upload');
+  const file = form.locator('input[name="html_file"]');
+  await file.setInputFiles({
+    name: 'invalid.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from('plain text'),
+  });
+  const rejection = page.waitForResponse(
+    (result) => result.request().method() === 'POST' && new URL(result.url()).pathname === '/pages',
+  );
+  await page.getByRole('button', { name: 'Save page' }).click();
+  const rejected = await rejection;
+  expect(rejected.status()).toBe(422);
+  expect(rejected.headers()['content-type']).toContain('application/json');
+  await expect(form.locator('[data-editor-save-error]')).toContainText('HTML artifacts must start');
+  await expect(file).toHaveValue(/invalid\.html$/u);
+}
+
+test('existing HTML edits made before CodeMirror loads still warn on reload', async ({ page }) => {
+  const form = await openLargeHtmlForm(page);
+  const original = '<p>Old</p>';
+  const draft = '<p>New</p>';
+  await form.locator('input[name="html_file"]').setInputFiles({
+    name: 'early-edit.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from(original),
+  });
+  const bundle = await holdRequest(page, editorAssetPath('resources/js/content-editor.js'));
+  const editor = page.locator('dialog[open] [data-content-editor]');
+  const source = editor.locator('[data-editor-textarea]');
+  try {
+    await page.getByRole('button', { name: 'Save page' }).click({ noWaitAfter: true });
+    await bundle.requested;
+    const open = page.getByRole('button', { name: 'Edit HTML source', exact: true });
+    await expect(open).toHaveAttribute('data-editor-dialog-trigger-ready', '');
+    await open.click();
+    await expect(editor).toHaveAttribute('data-editor-unsaved-guard', 'ready');
+    await expect(source).toBeVisible();
+    await expect(source).toHaveValue(original);
+    await source.fill(draft);
+  } finally {
+    bundle.release();
+  }
+  await expect(editor).toHaveAttribute('data-editor-ready', 'true');
+  await expect(editor.locator('.cm-content')).toHaveText(draft);
+
+  // Schedule a real reload without waiting for a navigation we intend to cancel.
+  const warning = page.waitForEvent('dialog', { timeout: 5000 });
+  await page.evaluate(() => {
+    setTimeout(() => location.reload(), 0);
+  });
+  const dialog = await warning;
+  await dialog.dismiss();
+  expect(dialog.type()).toBe('beforeunload');
+  await expect(editor).toBeVisible();
+  await expect(source).toHaveValue(draft);
+  await expect(editor.locator('.cm-content')).toHaveText(draft);
+});
+
+test('HTML uploads are protected while the editor bundle is loading', async ({ page }) => {
+  await loginHtmlEditor(page);
+  const editor = await holdRequest(page, editorAssetPath('resources/js/content-editor.js'));
+  const form = page.locator('[data-create-page-form]');
+  try {
+    await page.goto(`${baseUrl}/pages/create`, { waitUntil: 'domcontentloaded' });
+    await editor.requested;
+    await expect(form).toHaveAttribute('data-create-page-mode-ready', 'true');
+    await form.locator('select[name="type"]').selectOption('html_artifact');
+    await checkRejectedUpload(page);
+  } finally {
+    editor.release();
+  }
+  await expect(form).toHaveAttribute('data-editor-ready', 'true');
+  await expect(form).toHaveAttribute('data-editor-language', 'html');
+  await expect(form.locator('[name="html_file"]')).toHaveValue(/invalid\.html$/u);
+});
+
+test('choosing HTML while Markdown is loading preserves the editor and rejected upload', async ({
+  page,
+}) => {
+  await loginHtmlEditor(page);
+  const markdown = await holdRequest(
+    page,
+    editorAssetPath('node_modules/@codemirror/lang-markdown/dist/index.js'),
+  );
+  const form = page.locator('[data-create-page-form]');
+  const mode = form.locator('select[name="mode"]');
+  try {
+    await page.goto(`${baseUrl}/pages/create`, { waitUntil: 'domcontentloaded' });
+    await markdown.requested;
+    await expect(form).toHaveAttribute('data-create-page-mode-ready', 'true');
+    await form.locator('select[name="type"]').selectOption('html_artifact');
+    await mode.selectOption('html_paste');
+    await expect(form.locator('.cm-content')).toBeVisible();
+    await form.locator('.cm-content').fill('<p>Keep this draft</p>');
+    await expect(form.locator('textarea[name="content"]')).toHaveValue('<p>Keep this draft</p>');
+  } finally {
+    markdown.release();
+  }
+  const response = await (await markdown.requested).response();
+  await response?.finished();
+  await expect(form).toHaveAttribute('data-editor-ready', 'true');
+  await expect(form).toHaveAttribute('data-editor-language', 'html');
+  await expect(form.locator('[data-editor-language-label]')).toHaveText('HTML source');
+  await checkRejectedUpload(page);
+  await mode.selectOption('html_paste');
+  await expect(form.locator('textarea[name="content"]')).toHaveValue('<p>Keep this draft</p>');
+});
+
+test('raised HTML limit allows a 6 MiB upload in draft and saved previews @artifact-security', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const form = await openLargeHtmlForm(page);
+  const mode = form.locator('select[name="mode"]');
+  await mode.selectOption('html_paste');
+  await form.locator('.cm-content').fill('<p>Local draft</p>');
+  await expect(form.locator('[name="content"]')).toHaveValue('<p>Local draft</p>');
+  await mode.selectOption('html_upload');
+  const start = '<!doctype html><html><body><!--';
+  const end = '--><p id="complete">End of report</p></body></html>';
+  const html = start.padEnd(6 * 1024 * 1024 - end.length, 'A') + end;
+  await form.locator('input[name="html_file"]').setInputFiles({
+    name: 'report.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from(html),
+  });
+  await mode.selectOption('html_paste');
+  await expect(form.locator('[name="content"]')).toHaveValue('<p>Local draft</p>');
+  await expect(form.locator('[name="html_file"]')).toBeDisabled();
+  await mode.selectOption('html_upload');
+  await expect(form.locator('[name="content"]')).toBeDisabled();
+  expect(await form.evaluate((node: HTMLFormElement) => new FormData(node).has('content'))).toBe(
+    false,
+  );
+  await page.getByRole('button', { name: 'Preview HTML before saving' }).click();
+  const draft = page.locator('[data-html-draft-preview-frame]');
+  await expect(draft).toHaveAttribute('sandbox', 'allow-scripts');
+  await expect(draft.contentFrame().locator('#complete')).toHaveText('End of report', {
+    timeout: 30_000,
+  });
+
+  await page.getByRole('button', { name: 'Save page' }).click();
+  await expect(page).toHaveURL(/\/pages\/[0-9a-hjkmnp-tv-z]{26}$/u, { timeout: 30_000 });
+  const saved = page.locator('iframe[title="Artifact preview"]');
+  await expect(saved).toHaveAttribute('sandbox', 'allow-scripts');
+  await expect(saved.contentFrame().locator('#complete')).toHaveText('End of report', {
+    timeout: 30_000,
+  });
+});
+
+test('6 MiB pasted HTML keeps LF bytes and failed edits keep the draft @artifact-security', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const form = await openLargeHtmlForm(page);
+  await form.locator('input[name="html_file"]').setInputFiles({
+    name: 'other.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from('<p>Inactive</p>'),
+  });
+  await form.locator('select[name="mode"]').selectOption('html_paste');
+  expect(await form.evaluate((node: HTMLFormElement) => new FormData(node).has('html_file'))).toBe(
+    false,
+  );
+  const start = '<p id="marker">Old</p><!--\n' + ('a'.repeat(6240) + '\n').repeat(1007);
+  const source = start.padEnd(6 * 1024 * 1024 - 3, 'a') + '-->';
+  await form.locator('.cm-content').click();
+  await page.keyboard.insertText(source);
+  await expect
+    .poll(() =>
+      form
+        .locator('textarea[name="content"]')
+        .evaluate((node: HTMLTextAreaElement) => node.value.length),
+    )
+    .toBe(source.length);
+  await page.keyboard.insertText('!');
+  await page.getByRole('button', { name: 'Save page' }).click();
+  await expect(form.locator('[data-editor-status]')).toContainText('size limit');
+  // Simulate an already-open form from before the operator reduced the
+  // ceiling. The isolated server still enforces the real 6 MiB limit.
+  await form.evaluate((node) => node.setAttribute('data-html-max-bytes', '8388608'));
+  const rejection = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && new URL(response.url()).pathname === '/pages',
+  );
+  await page.getByRole('button', { name: 'Save page' }).click();
+  expect((await rejection).status()).toBe(422);
+  await expect(form.locator('[data-editor-save-error]')).toContainText('size limit');
+  await expect(page).toHaveURL(/\/pages\/create$/u);
+  expect(
+    await form
+      .locator('[name="content"]')
+      .evaluate((node: HTMLTextAreaElement) => node.value.length),
+  ).toBe(source.length + 1);
+  await form.locator('.cm-content').focus();
+  await page.keyboard.press('Backspace');
+  await page.getByRole('button', { name: 'Preview HTML before saving' }).click();
+  await expect(page.frameLocator('[data-html-draft-preview-frame]').locator('#marker')).toHaveText(
+    'Old',
+    {
+      timeout: 30_000,
+    },
+  );
+  await page.getByRole('button', { name: 'Save page' }).click();
+  await expect(page).toHaveURL(/\/pages\/[0-9a-hjkmnp-tv-z]{26}$/u, { timeout: 30_000 });
+  const open = page.getByRole('button', { name: 'Edit HTML source', exact: true });
+  await expect(open).toHaveAttribute('data-editor-dialog-trigger-ready', '');
+  await open.click();
+  const editor = page.locator('dialog[open] [data-content-editor]');
+  await expect(editor).toHaveAttribute('data-editor-ready', 'true');
+  const replaceHeading = async (text: string) => {
+    await editor.locator('.cm-content').focus();
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press('Shift+End');
+    await page.keyboard.insertText(`<p id="marker">${text}</p><!--`);
+  };
+  await replaceHeading('New!');
+  const save = editor.getByRole('button', { name: 'Save new version' });
+  await save.click();
+  await expect(editor.locator('[data-concurrency-error]')).toContainText('size limit');
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.getByRole('button', { name: 'Close content editor' }).click();
+  await expect(editor).toBeVisible();
+  await replaceHeading('New');
+  await page.route(
+    '**/pages/*/versions',
+    (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<p>Unexpected sign in</p>' }),
+    { times: 1 },
+  );
+  await save.click();
+  await expect(editor.locator('[data-editor-status]')).toContainText('Save failed');
+  await expect(editor.locator('.cm-line').first()).toContainText('New');
+  await save.click();
+  await expect(page.frameLocator('iframe[title="Artifact preview"]').locator('#marker')).toHaveText(
+    'New',
+    {
+      timeout: 30_000,
+    },
+  );
+});
+
+test('editing uploaded HTML retains its leading newline and CRLF bytes', async ({ page }) => {
+  const form = await openLargeHtmlForm(page);
+  const source = '\r\n<p>Original</p>\r\n<p>Report</p>';
+  await form.locator('input[name="html_file"]').setInputFiles({
+    name: 'windows.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from(source),
+  });
+  await page.getByRole('button', { name: 'Save page' }).click();
+  await expect(page).toHaveURL(/\/pages\/[0-9a-hjkmnp-tv-z]{26}$/u);
+  const open = page.getByRole('button', { name: 'Edit HTML source', exact: true });
+  await expect(open).toHaveAttribute('data-editor-dialog-trigger-ready', '');
+  await open.click();
+  const editor = page.locator('dialog[open] [data-content-editor]');
+  await expect(editor).toHaveAttribute('data-editor-ready', 'true');
+  await expect(editor.locator('[name="content"]')).toHaveValue(source.replaceAll('\r\n', '\n'));
+  await editor.locator('.cm-content').focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText(' appended');
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/versions'),
+  );
+  await editor.getByRole('button', { name: 'Save new version' }).click();
+  expect((await saved).status()).toBe(200);
+  // Inspect the persisted source in the raw response before textarea parsing.
+  const html = await (await page.request.get(page.url())).text();
+  expect(html).toContain(
+    '>\n\r\n&lt;p&gt;Original&lt;/p&gt;\r\n&lt;p&gt;Report&lt;/p&gt; appended</textarea>',
+  );
+});
 
 test('saved image is normalized into a scriptless isolated preview @artifact-security', async ({
   page,

@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Identity;
 
+use App\Application\Administration\InstallationLimitPresenter;
 use App\Application\Administration\InstallationLimitSettings;
+use App\Application\Administration\UpdateInstallationLimits;
+use App\Application\Diagnostics\DeploymentDoctor;
+use App\Application\Diagnostics\DoctorCheck;
 use App\Application\Identity\CreateSharedWorkspace;
 use App\Application\Identity\CreateUser;
 use App\Application\PageCatalog\CreatePage;
 use App\Application\PageCatalog\CreatePageCommand;
+use App\Domain\DomainRuleViolation;
 use App\Domain\Identity\WorkspaceRole;
 use App\Domain\PageCatalog\PageType;
 use App\Http\Middleware\RequireRecentSystemAdminTwoFactorConfirmation;
@@ -18,6 +23,7 @@ use App\Models\InstallationSettings;
 use App\Models\PageVersion;
 use App\Models\User;
 use App\Models\WorkspaceMembership;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -403,7 +409,194 @@ final class SystemAdminInstallationSettingsTest extends TestCase
         $this->assertSame(0, DomainEvent::query()->where('event_type', 'installation.limits.updated')->count());
     }
 
-    public function test_database_rejects_content_limits_above_the_http_request_envelope(): void
+    public function test_html_limit_shared_reads_are_capped_even_for_legacy_saved_values_and_unchecked_defaults(): void
+    {
+        config(['pages.artifact_max_bytes' => 67108865]);
+        $limits = app(InstallationLimitSettings::class);
+        $this->assertSame(67108864, $limits->current()->artifactMaxBytes);
+        InstallationSettings::query()->forceCreate(array_replace($limits->current()->toPersistenceArray(), [
+            'scope' => InstallationSettings::SCOPE_INSTALLATION,
+            'artifact_max_bytes' => 67108865,
+        ]));
+        $limits->forgetCachedValues();
+        $this->assertSame(67108864, $limits->current()->artifactMaxBytes);
+    }
+
+    public function test_html_limit_does_not_allow_admin_saves_that_exceed_shared_request_capacity(): void
+    {
+        $admin = $this->createUser('System Admin', 'request-limits@example.test', true);
+        $mib = 1024 * 1024;
+        config([
+            'pages.max_html_bytes' => $mib,
+            'pages.max_markdown_bytes' => $mib,
+            'pages.max_image_bytes' => $mib,
+            'pages.artifact_max_bytes' => 10 * $mib,
+            'pages.caddy_max_body' => '2MiB',
+            'pdf_processor.enabled' => false,
+        ]);
+        $values = app(InstallationLimitSettings::class)->current()->toPersistenceArray();
+        $this->actingAs($admin)
+            ->withSession([RequireRecentSystemAdminTwoFactorConfirmation::SESSION_KEY => now()->getTimestamp()])
+            ->put('/admin/settings', $values)->assertSessionHasNoErrors();
+        $values['max_markdown_bytes'] = 5 * $mib;
+        $this->put('/admin/settings', $values)->assertSessionHasErrors('artifact_limits');
+        $this->assertDatabaseHas('installation_settings', ['max_markdown_bytes' => $mib]);
+
+        config(['pdf_processor.enabled' => true, 'pages.caddy_max_body' => '14MiB']);
+        $values['artifact_max_bytes'] = 16 * $mib;
+        $this->put('/admin/settings', $values)->assertSessionHasErrors('artifact_limits');
+        $this->assertDatabaseHas('installation_settings', ['artifact_max_bytes' => 10 * $mib]);
+        $this->assertSame(1, DomainEvent::query()->where('event_type', 'installation.limits.updated')->count());
+        $this->assertSame(1, AuditEntry::query()->where('action', 'installation.limits.updated')->count());
+
+        config(['pages.caddy_max_body' => '22MiB']);
+        $this->put('/admin/settings', $values)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('installation_settings', ['artifact_max_bytes' => 16 * $mib]);
+        foreach (['14MiB' => true, '2MiB' => false] as $body => $pdf) {
+            config(['pages.caddy_max_body' => $body, 'pdf_processor.enabled' => $pdf]);
+            $failures = app(DeploymentDoctor::class)->run()->failures();
+            $limits = array_filter($failures, static fn (DoctorCheck $check): bool => $check->id === 'artifact_limits');
+            $this->assertCount(1, $limits);
+            $this->assertStringContainsString('CADDY_MAX_BODY', array_values($limits)[0]->detail);
+        }
+    }
+
+    public function test_html_limit_is_bounded_by_the_operator_even_after_saving_installation_settings(): void
+    {
+        $admin = $this->createUser('System Admin', 'html-limit@example.test', true);
+        $limits = app(InstallationLimitSettings::class);
+        $this->assertSame(5 * 1024 * 1024, $limits->current()->maxHtmlBytes);
+        $ceiling = 8 * 1024 * 1024;
+        config(['pages.max_html_bytes' => $ceiling, 'pages.draft_preview_max_body' => '9MiB']);
+        $this->assertSame($ceiling, $limits->current()->maxHtmlBytes);
+
+        $this->actingAs($admin)
+            ->withSession([RequireRecentSystemAdminTwoFactorConfirmation::SESSION_KEY => now()->getTimestamp()])
+            ->get('/admin/settings')
+            ->assertOk()
+            ->assertSee('Maximum: 8.0 MiB.');
+
+        $payload = [
+            'max_markdown_bytes' => 1024,
+            'artifact_max_bytes' => 10 * 1024 * 1024,
+            'max_workspace_storage_bytes' => 100 * 1024 * 1024,
+            'max_page_storage_bytes' => 20 * 1024 * 1024,
+            'max_page_versions' => 10,
+            'max_tags_per_page' => 10,
+        ];
+        $this->put('/admin/settings', $payload + ['max_html_bytes' => $ceiling + 1])
+            ->assertSessionHasErrors('max_html_bytes');
+        $this->put('/admin/settings', $payload + ['max_html_bytes_amount' => '8', 'max_html_bytes_unit' => 'MiB'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/admin/settings');
+        $this->assertDatabaseHas('installation_settings', ['max_html_bytes' => $ceiling]);
+        $this->assertSame($ceiling, AuditEntry::query()->where('action', 'installation.limits.updated')->sole()->metadata['max_html_bytes']);
+
+        config(['pages.max_html_bytes' => 9 * 1024 * 1024]);
+        $this->assertSame($ceiling, $limits->current()->maxHtmlBytes);
+        config(['pages.max_html_bytes' => 1024]);
+        $this->assertSame(1024, $limits->current()->maxHtmlBytes);
+        $this->assertSame(10 * 1024 * 1024, $limits->current()->artifactMaxBytes);
+        $this->put('/admin/settings', $payload + ['max_html_bytes' => 1025])
+            ->assertSessionHasErrors('max_html_bytes');
+        $this->assertDatabaseHas('installation_settings', ['max_html_bytes' => $ceiling]);
+    }
+
+    public function test_html_limit_preference_survives_an_unrelated_admin_save_under_a_temporary_ceiling(): void
+    {
+        $admin = $this->createUser('System Admin', 'html-preference@example.test', true);
+        $mib = 1024 * 1024;
+        config(['pages.max_html_bytes' => 8 * $mib, 'pages.draft_preview_max_body' => '9MiB']);
+        $fields = app(InstallationLimitSettings::class)->current()->toPersistenceArray();
+        unset($fields['max_html_bytes']);
+        $this->actingAs($admin)
+            ->withSession([RequireRecentSystemAdminTwoFactorConfirmation::SESSION_KEY => now()->getTimestamp()])
+            ->put('/admin/settings', $fields + ['max_html_bytes' => 8 * $mib])
+            ->assertSessionHasNoErrors();
+
+        config(['pages.max_html_bytes' => 5 * $mib]);
+        $this->assertSame(5 * $mib, app(InstallationLimitSettings::class)->current()->maxHtmlBytes);
+        $fields['max_tags_per_page'] = 42;
+        $this->put('/admin/settings', $fields + ['max_html_bytes_amount' => '5', 'max_html_bytes_unit' => 'MiB'])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('installation_settings', ['max_tags_per_page' => 42, 'max_html_bytes' => 8 * $mib]);
+        $this->assertSame(5 * $mib, app(InstallationLimitSettings::class)->current()->maxHtmlBytes);
+        $event = DomainEvent::query()->where('event_type', 'installation.limits.updated')
+            ->where('payload->max_tags_per_page', 42)->sole();
+        $this->assertSame(8 * $mib, $event->payload['max_html_bytes']);
+        $audit = AuditEntry::query()->where('event_uid', $event->uid)->sole();
+        $this->assertSame(8 * $mib, $audit->metadata['max_html_bytes']);
+        config(['pages.max_html_bytes' => 8 * $mib]);
+        $this->assertSame(8 * $mib, app(InstallationLimitSettings::class)->current()->maxHtmlBytes);
+
+        config(['pages.max_html_bytes' => 5 * $mib]);
+        $fields['artifact_max_bytes'] = 7 * $mib;
+        $this->put('/admin/settings', $fields + ['max_html_bytes' => 5 * $mib])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('installation_settings', ['max_html_bytes' => 7 * $mib, 'artifact_max_bytes' => 7 * $mib]);
+        $this->put('/admin/settings', $fields + ['max_html_bytes' => 4 * $mib])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('installation_settings', ['max_html_bytes' => 4 * $mib]);
+        config(['pages.max_html_bytes' => 8 * $mib]);
+        $this->assertSame(4 * $mib, app(InstallationLimitSettings::class)->current()->maxHtmlBytes);
+    }
+
+    public function test_html_limit_handler_rechecks_the_operator_ceiling_before_persistence(): void
+    {
+        $admin = $this->createUser('System Admin', 'html-handler@example.test', true);
+        $values = app(InstallationLimitSettings::class)->current();
+        config(['pages.max_html_bytes' => 1024]);
+
+        $this->expectException(DomainRuleViolation::class);
+        $this->expectExceptionMessage('PAGE_HTML_MAX_BYTES');
+        app(UpdateInstallationLimits::class)->handle($admin, $values);
+    }
+
+    public function test_html_limit_form_does_not_round_a_byte_ceiling_above_the_allowed_value(): void
+    {
+        $ceiling = 6 * 1024 * 1024 - 1;
+        config(['pages.max_html_bytes' => $ceiling]);
+        $items = app(InstallationLimitPresenter::class)->viewItems();
+        $html = array_column($items, null, 'name')['max_html_bytes'];
+
+        $this->assertSame($ceiling, $html->maxValue);
+        $this->assertSame((string) $ceiling, $html->displayAmount);
+        $this->assertSame('B', $html->displayUnit);
+        $this->assertSame($ceiling . ' B', $html->maxDisplayValue);
+    }
+
+    public function test_html_limit_migration_can_roll_back_without_lowering_the_read_limit(): void
+    {
+        config(['pages.max_html_bytes' => 8 * 1024 * 1024, 'pages.max_markdown_bytes' => 1024]);
+        $settings = InstallationSettings::query()->forceCreate(
+            app(InstallationLimitSettings::class)->current()->toPersistenceArray(),
+        );
+        $migration = require database_path('migrations/2026_12_28_000001_allow_configurable_html_write_limit.php');
+        $this->assertInstanceOf(Migration::class, $migration);
+        $this->assertTrue(method_exists($migration, 'down'));
+        $this->assertTrue(method_exists($migration, 'up'));
+        $migration->down();
+        $this->assertSame(5 * 1024 * 1024, $settings->refresh()->max_html_bytes);
+        $migration->up();
+        $this->assertDatabaseHas('installation_settings', [
+            'uid' => $settings->uid,
+            'max_html_bytes' => 5 * 1024 * 1024,
+            'max_markdown_bytes' => 1024,
+            'artifact_max_bytes' => 10 * 1024 * 1024,
+        ]);
+    }
+
+    public function test_database_rejects_html_limits_above_the_absolute_read_ceiling(): void
+    {
+        $tooLarge = 64 * 1024 * 1024 + 1;
+        $settings = app(InstallationLimitSettings::class)->current()->toPersistenceArray();
+        $settings['max_html_bytes'] = $tooLarge;
+        $settings['artifact_max_bytes'] = $tooLarge;
+
+        $this->expectException(QueryException::class);
+        $this->expectExceptionMessage('installation_settings_content_http_envelope_check');
+        InstallationSettings::query()->forceCreate($settings);
+    }
+
+    public function test_database_rejects_markdown_limits_above_five_mib(): void
     {
         $admin = $this->createUser('System Admin', 'db-limit-admin@example.test', true);
 

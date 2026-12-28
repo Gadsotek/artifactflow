@@ -72,6 +72,21 @@ final class ArtifactDraftPreviewHttpTest extends TestCase
         $this->assertStringContainsString('document.title = "ran"', (string) $body);
     }
 
+    public function test_html_limit_allows_a_six_mib_draft_with_a_bound_capability(): void
+    {
+        $bytes = 6 * 1024 * 1024;
+        config(['pages.max_html_bytes' => $bytes]);
+        $end = '--><p id="complete">End of report</p></body></html>';
+        $content = str_pad('<!doctype html><html><body><!--', $bytes - strlen($end), 'A') . $end;
+        $capability = $this->issueCapability($content);
+
+        $this->withHeaders(['Sec-Fetch-Dest' => 'iframe'])
+            ->post($this->draftUrl(), $this->draftPayload($capability, $content))
+            ->assertOk()
+            ->assertSee('data-artifactflow-preview-guard', false)
+            ->assertSee('End of report');
+    }
+
     public function test_a_capability_cannot_be_moved_to_different_html(): void
     {
         $capability = $this->issueCapability('<p>authorized content</p>');

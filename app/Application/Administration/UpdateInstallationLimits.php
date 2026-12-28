@@ -6,8 +6,10 @@ namespace App\Application\Administration;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Events\DomainEventRecorder;
+use App\Domain\Administration\IncompatibleArtifactLimits;
 use App\Domain\DomainRuleViolation;
 use App\Domain\Events\DomainEventType;
+use App\Infrastructure\Security\ArtifactRequestLimits;
 use App\Models\InstallationSettings;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -33,25 +35,33 @@ final readonly class UpdateInstallationLimits
             throw new AuthorizationException('Only system admins can update installation limits.');
         }
 
+        $htmlCeiling = $this->limits->htmlCeiling();
+        if ($values->maxHtmlBytes > $htmlCeiling) {
+            throw new IncompatibleArtifactLimits('HTML write limit must not exceed PAGE_HTML_MAX_BYTES.');
+        }
+
+        $problem = ArtifactRequestLimits::configurationProblem(config(), $values);
+        if ($problem !== null) {
+            throw new IncompatibleArtifactLimits($problem);
+        }
+
         if ($values->realtimeEnabled && !$this->realtime->configured()) {
             throw new DomainRuleViolation('Realtime can only be enabled when Reverb is configured.');
         }
 
-        $settings = DB::transaction(function () use ($actor, $values): InstallationSettings {
-            $settings = $this->writer->locked();
-
-            if (!$settings instanceof InstallationSettings) {
-                $settings = new InstallationSettings();
-            }
-
-            $settings->forceFill($values->toPersistenceArray() + [
-                'scope' => InstallationSettings::SCOPE_INSTALLATION,
-                'updated_by_user_uid' => $actor->uid,
-            ])->save();
-
+        $settings = DB::transaction(function () use ($actor, $values, $htmlCeiling): InstallationSettings {
+            $settings = $this->writer->locked() ?? new InstallationSettings();
             $payload = $values->toPersistenceArray() + [
                 'updated_by_user_uid' => $actor->uid,
             ];
+
+            // The form shows the effective limit. Preserve a higher preference
+            // when that field is unchanged, subject to the submitted read limit.
+            if ($settings->exists && $settings->max_html_bytes > $htmlCeiling && $values->maxHtmlBytes === $htmlCeiling) {
+                $payload['max_html_bytes'] = min($settings->max_html_bytes, $values->artifactMaxBytes);
+            }
+
+            $settings->forceFill($payload + ['scope' => InstallationSettings::SCOPE_INSTALLATION])->save();
             $event = $this->events->record(
                 eventType: DomainEventType::InstallationLimitsUpdated,
                 aggregateType: 'installation_settings',

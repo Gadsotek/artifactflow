@@ -506,6 +506,52 @@ final class PageVersioningHttpTest extends TestCase
         $this->assertSame(2, PageVersion::query()->where('page_uid', $page->uid)->count());
     }
 
+    public function test_html_limit_editor_keeps_a_leading_newline_and_the_original_line_ending_style(): void
+    {
+        Storage::fake('artifacts');
+        $editor = $this->createUser('Editor User', 'line-endings@example.test');
+        $workspace = app(CreateSharedWorkspace::class)->handle($editor, 'Design Team');
+        foreach (['lf' => "\n", 'crlf' => "\r\n", 'cr' => "\r"] as $style => $ending) {
+            $source = $ending . '<p>Draft</p>' . $ending;
+            $page = app(CreatePage::class)->handle($editor, new CreatePageCommand(
+                workspaceUid: $workspace->uid,
+                type: PageType::HtmlArtifact,
+                title: 'HTML ' . $style,
+                description: null,
+                content: $source,
+            ));
+
+            $this->actingAs($editor)->get("/pages/{$page->uid}")->assertOk()
+                ->assertSee('data-editor-line-ending="' . $style . '"', false)
+                ->assertSee(">\n" . e($source) . '</textarea>', false);
+        }
+    }
+
+    public function test_html_limit_editor_requests_only_confirm_success_after_validation_and_authorization(): void
+    {
+        Storage::fake('artifacts');
+        $editor = $this->createUser('Editor User', 'version-json@example.test');
+        $workspace = app(CreateSharedWorkspace::class)->handle($editor, 'Design Team');
+        $page = app(CreatePage::class)->handle($editor, new CreatePageCommand(
+            workspaceUid: $workspace->uid,
+            type: PageType::Markdown,
+            title: 'Edited page',
+            description: null,
+            content: '# Original',
+        ));
+        $url = "/pages/{$page->uid}/versions";
+        $fields = ['mode' => 'editor', 'base_version_uid' => $page->current_version_uid];
+        $this->actingAs($this->createUser('Other', 'other-json@example.test'))
+            ->postJson($url, $fields + ['content' => '# Updated'])->assertNotFound();
+        $this->actingAs($editor)->postJson($url, $fields + ['content' => ''])
+            ->assertUnprocessable()->assertJsonValidationErrors('content');
+        $this->post($url, $fields + ['html_source' => UploadedFile::fake()->createWithContent('editor.html', '<p>Draft</p>')])
+            ->assertSessionHasErrors('content');
+        $this->assertDatabaseCount('page_versions', 1);
+        $response = $this->postJson($url, $fields + ['content' => '# Updated'])->assertOk();
+        $response->assertExactJson(['saved' => true, 'version_uid' => $page->refresh()->current_version_uid]);
+    }
+
     public function test_editor_can_directly_edit_html_source_as_a_new_scanned_version(): void
     {
         Storage::fake('artifacts');

@@ -8,6 +8,7 @@ use App\Application\Administration\InstallationLimitPresenter;
 use App\Application\Administration\InstallationUsageOverview;
 use App\Application\Administration\PassageIndexProgress;
 use App\Application\Administration\UpdateInstallationLimits;
+use App\Domain\Administration\IncompatibleArtifactLimits;
 use App\Domain\DomainRuleViolation;
 use App\Http\Requests\Administration\UpdateInstallationLimitsRequest;
 use App\Models\User;
@@ -51,7 +52,7 @@ final class InstallationSettingsController
             $updateLimits->handle($user, $request->values());
         } catch (DomainRuleViolation $exception) {
             throw ValidationException::withMessages([
-                'realtime_enabled' => $exception->getMessage(),
+                ($exception instanceof IncompatibleArtifactLimits ? 'artifact_limits' : 'realtime_enabled') => $exception->getMessage(),
             ]);
         }
 

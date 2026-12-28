@@ -14,6 +14,9 @@ export function initialiseUnsavedGuard(form) {
   let leavingAfterSave = false;
   const hasChanges = () => !leavingAfterSave && signature() !== baseline;
 
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) leavingAfterSave = false;
+  });
   window.addEventListener('beforeunload', (event) => {
     if (!hasChanges()) return;
     event.preventDefault();

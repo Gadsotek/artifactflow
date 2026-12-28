@@ -35,11 +35,11 @@ final class UpdateInstallationLimitsRequest extends AppFormRequest
     /**
      * @return array<string, list<string>>
      */
-    public function rules(): array
+    public function rules(InstallationLimitSettings $limits): array
     {
         return [
             'max_markdown_bytes' => ['required', 'integer', 'min:1', 'max:' . InstallationLimitCeilings::CONTENT_BYTES],
-            'max_html_bytes' => ['required', 'integer', 'min:1', 'max:' . InstallationLimitCeilings::CONTENT_BYTES],
+            'max_html_bytes' => ['required', 'integer', 'min:1', 'max:' . $limits->htmlCeiling()],
             'artifact_max_bytes' => [
                 'required',
                 'integer',

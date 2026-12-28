@@ -56,7 +56,7 @@ Content and storage limits:
 | Variable | Default | Limits |
 | --- | --- | --- |
 | `PAGE_MARKDOWN_MAX_BYTES` | 5 MiB | Markdown source size per version |
-| `PAGE_HTML_MAX_BYTES` | 5 MiB | HTML artifact size accepted on write |
+| `PAGE_HTML_MAX_BYTES` | 5 MiB | Operator ceiling in bytes for HTML writes and draft previews. See [larger HTML reports](#larger-html-reports). |
 | `PAGE_IMAGE_MAX_BYTES` | 5 MiB | PNG/JPEG upload byte ceiling; lowering it affects new uploads, not retained normalized versions |
 | `PAGE_IMAGE_MAX_PIXELS` | 16 Mi pixels | New-upload decoded pixel ceiling; hard-capped at 16 Mi pixels while retained normalized versions remain readable up to 40 Mi pixels |
 | `PAGE_IMAGE_MAX_DIMENSION` | 16,384 px | Maximum width or height |
@@ -88,7 +88,10 @@ Content and storage limits:
 | `DOCX_PROCESSOR_CONNECT_TIMEOUT_SECONDS` | 2 seconds | App-to-processor connection timeout (1 through 60 seconds). |
 | `DOCX_PROCESSOR_TIMEOUT_SECONDS` | 35 seconds | Whole DOCX conversion request timeout (1 through 60 seconds), above the converter's 30-second internal deadline. |
 | `ARTIFACT_MAX_BYTES` | 10 MiB | Shared single-blob read boundary. It caps accepted XLSX/DOCX originals, XLSX manifests, DOCX PDF previews, and signed normalized-image output, and must be at least every Markdown/HTML/image upload limit in production. The hard application ceiling is 64 MiB. |
-| `ARTIFACT_DRAFT_PREVIEW_MAX_BODY` | 6 MB | Edge request-body cap for the capability-protected draft-preview route; keep above `PAGE_HTML_MAX_BYTES` for multipart overhead |
+| `PHP_UPLOAD_MAX_FILESIZE` | `20M` | PHP limit for each uploaded file, including the draft preview file |
+| `PHP_POST_MAX_SIZE` | `25M` | PHP limit for the entire POST body |
+| `CADDY_MAX_BODY` | `25MB` | Production Caddy request limit for all routes except the draft preview |
+| `ARTIFACT_DRAFT_PREVIEW_MAX_BODY` | `6MB` | Production Caddy request limit for the capability-protected draft preview |
 | `PAGE_WORKSPACE_MAX_STORAGE_BYTES` | 1 GiB | Total artifact storage per workspace |
 | `PAGE_MAX_PAGE_STORAGE_BYTES` | 100 MiB | Total artifact storage per page |
 | `PAGE_MAX_PAGE_VERSIONS` | 200 | Retained versions per page (retention cap: appends past it prune the oldest, never block the edit) |
@@ -108,3 +111,66 @@ decoding. Do not remove that preflight when changing image libraries: the pixel 
 compressed input cannot expand outside the charged raster dimensions.
 The parser health endpoint also performs a fixed one-pixel PNG decode/re-encode, so a healthy
 status proves the configured PNG codec path rather than only the HTTP listener.
+
+## Larger HTML reports
+
+The default HTML limit is 5 MiB. To allow a self-contained report up to
+32 MiB, apply the database migration and set these environment variables on
+every application, artifact-host, worker and scheduler container.
+
+```dotenv
+PAGE_HTML_MAX_BYTES=33554432
+ARTIFACT_MAX_BYTES=33554432
+PHP_UPLOAD_MAX_FILESIZE=32M
+PHP_POST_MAX_SIZE=36M
+CADDY_MAX_BODY=36MiB
+ARTIFACT_DRAFT_PREVIEW_MAX_BODY=33MiB
+```
+
+Keep any higher existing read or transport limits. PHP uses binary units
+(`M` means MiB). Caddy accepts bytes, decimal MB or binary MiB. The HTML
+ceiling can be any positive byte count up to the shared read limit, with
+an absolute maximum of 64 MiB.
+
+- `PHP_UPLOAD_MAX_FILESIZE` must fit the largest enabled file upload across
+  HTML, images, PDF, XLSX and DOCX.
+- `PHP_POST_MAX_SIZE` and `CADDY_MAX_BODY` must fit the largest of HTML,
+  Markdown and enabled binary uploads encoded as Base64 for MCP, plus
+  64 KiB for request overhead. For example, a 5 MiB image needs about
+  6.67 MiB in Base64, so allow at least 7 MiB for that request.
+- `ARTIFACT_DRAFT_PREVIEW_MAX_BODY` only needs to fit the HTML ceiling
+  plus 64 KiB for multipart headers and form fields.
+
+Check upstream proxies separately. Large JSON requests can need more
+space after escaping.
+
+Recreate the containers and refresh cached configuration. Production startup
+and `php artisan artifactflow:doctor` identify an undersized setting. If a
+System Admin already saved installation settings, raise **HTML artifact size**
+and, if needed, **Artifact preview read size** under **Storage and limits**.
+The form shows the lower of the saved HTML value and the operator ceiling.
+Saving unrelated changes preserves the higher preference. Entering a lower
+HTML value replaces it. Lowering the read limit also caps the saved HTML
+value, so keep the read limit large enough for older versions.
+
+Startup checks deployment defaults without querying the database.
+Administration checks the proposed limits before saving. PDF, XLSX and DOCX
+uploads each use the lower of the read limit and the processor's 16 MiB cap.
+Run Doctor on the app role after migration or a transport change to check
+the saved limits too. Doctor warns if it cannot read them.
+
+Production startup and Doctor reject `ARTIFACT_MAX_BYTES` above 67,108,864
+bytes (64 MiB). The same ceiling applies to reads even if older installation
+settings contain a larger value.
+
+The HTML editor preserves a leading newline and the line ending convention
+of files that consistently use LF, CRLF or CR. New pasted drafts and edits
+to files with mixed line endings use LF. Upload a replacement file to keep
+mixed line endings exactly. A failed HTML save leaves the draft in the open
+tab, including when a limit changed after the form loaded.
+
+Size PHP and container memory for concurrent writes, HTML parsing, text
+extraction and preview rendering. Test representative reports before raising
+the ceiling. Page and workspace quotas still apply. The shared read limit
+also affects other artifact formats within their separate processing limits.
+Markdown and image uploads retain their 5 MiB ceilings.

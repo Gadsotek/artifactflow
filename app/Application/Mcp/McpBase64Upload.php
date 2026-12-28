@@ -8,10 +8,15 @@ use App\Domain\DomainRuleViolation;
 
 final class McpBase64Upload
 {
+    public static function maximumEncodedBytes(int $maximumBytes): int
+    {
+        return 4 * intdiv($maximumBytes + 2, 3);
+    }
+
     public static function decode(string $encoded, string $field, int $maximumBytes): string
     {
         $encodedBytes = strlen($encoded);
-        $maximumEncodedBytes = 4 * intdiv($maximumBytes + 2, 3);
+        $maximumEncodedBytes = self::maximumEncodedBytes($maximumBytes);
         if ($encodedBytes > $maximumEncodedBytes) {
             throw new DomainRuleViolation(sprintf(
                 'Argument [%s] received %d Base64 characters. The %d-byte upload limit allows at most %d Base64 characters.',

@@ -13,14 +13,11 @@ final class InstallationLimitSettings
 
     private ?string $cachedConfigSignature = null;
 
-    private bool $cachedFromDatabase = false;
-
     public function current(): InstallationLimitValues
     {
-        if ($this->cachedValues instanceof InstallationLimitValues) {
-            if ($this->cachedFromDatabase || $this->cachedConfigSignature === $this->configSignature()) {
-                return $this->cachedValues;
-            }
+        $signature = $this->configSignature();
+        if ($this->cachedValues instanceof InstallationLimitValues && $this->cachedConfigSignature === $signature) {
+            return $this->cachedValues;
         }
 
         $settings = InstallationSettings::query()
@@ -31,8 +28,10 @@ final class InstallationLimitSettings
         if ($settings instanceof InstallationSettings) {
             $this->cachedValues = new InstallationLimitValues(
                 maxMarkdownBytes: $settings->max_markdown_bytes,
-                maxHtmlBytes: $settings->max_html_bytes,
-                artifactMaxBytes: $settings->artifact_max_bytes,
+                // A lower deployment ceiling applies immediately without rewriting
+                // the saved preference or reducing access to retained versions.
+                maxHtmlBytes: min($settings->max_html_bytes, $this->htmlCeiling()),
+                artifactMaxBytes: min($settings->artifact_max_bytes, InstallationLimitCeilings::ARTIFACT_READ_BYTES),
                 maxWorkspaceStorageBytes: $settings->max_workspace_storage_bytes,
                 maxPageStorageBytes: $settings->max_page_storage_bytes,
                 maxPageVersions: $settings->max_page_versions,
@@ -46,18 +45,15 @@ final class InstallationLimitSettings
                 mcpReadTokenMaxTtlDays: $settings->mcp_read_token_max_ttl_days,
                 mcpWriteTokenMaxTtlDays: $settings->mcp_write_token_max_ttl_days,
             );
-            $this->cachedFromDatabase = true;
-            $this->cachedConfigSignature = null;
+            $this->cachedConfigSignature = $signature;
 
             return $this->cachedValues;
         }
 
-        $this->cachedFromDatabase = false;
-        $this->cachedConfigSignature = $this->configSignature();
         $this->cachedValues = new InstallationLimitValues(
             maxMarkdownBytes: $this->configPositiveInt('pages.max_markdown_bytes'),
             maxHtmlBytes: $this->configPositiveInt('pages.max_html_bytes'),
-            artifactMaxBytes: $this->configPositiveInt('pages.artifact_max_bytes'),
+            artifactMaxBytes: min($this->configPositiveInt('pages.artifact_max_bytes'), InstallationLimitCeilings::ARTIFACT_READ_BYTES),
             maxWorkspaceStorageBytes: $this->configPositiveInt('pages.max_workspace_storage_bytes'),
             maxPageStorageBytes: $this->configPositiveInt('pages.max_page_storage_bytes'),
             maxPageVersions: $this->configPositiveInt('pages.max_page_versions'),
@@ -69,8 +65,14 @@ final class InstallationLimitSettings
             externalShareAcknowledgementRequired: true,
             externalShareMaxExpiryHours: 168,
         );
+        $this->cachedConfigSignature = $signature;
 
         return $this->cachedValues;
+    }
+
+    public function htmlCeiling(): int
+    {
+        return min($this->configPositiveInt('pages.max_html_bytes'), InstallationLimitCeilings::ARTIFACT_READ_BYTES);
     }
 
     public function integer(string $configKey): int
@@ -82,7 +84,6 @@ final class InstallationLimitSettings
     {
         $this->cachedValues = null;
         $this->cachedConfigSignature = null;
-        $this->cachedFromDatabase = false;
     }
 
     private function configPositiveInt(string $key): int

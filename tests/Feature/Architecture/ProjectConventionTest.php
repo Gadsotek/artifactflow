@@ -8,6 +8,16 @@ use Tests\TestCase;
 
 final class ProjectConventionTest extends TestCase
 {
+    public function test_html_limit_test_runtime_is_pinned_independently_of_operator_configuration(): void
+    {
+        $this->assertSame('5242880', config('pages.max_html_bytes'));
+        $this->assertSame(10 * 1024 * 1024, config('pages.artifact_max_bytes'));
+        $this->assertSame('25MB', config('pages.caddy_max_body'));
+        $this->assertSame('6MB', config('pages.draft_preview_max_body'));
+        $this->assertSame('20M', ini_get('upload_max_filesize'));
+        $this->assertSame('25M', ini_get('post_max_size'));
+    }
+
     public function test_controllers_delegate_validation_and_transactions_to_application_boundaries(): void
     {
         foreach ($this->controllerFiles() as $controllerFile) {
@@ -112,6 +122,11 @@ final class ProjectConventionTest extends TestCase
             'max_size {$ARTIFACT_DRAFT_PREVIEW_MAX_BODY:6MB}',
             $caddyfile,
         );
+        $this->assertStringContainsString('max_size {$CADDY_MAX_BODY:25MB}', $caddyfile);
+
+        $ini = $this->source(base_path('docker/php/conf.d/90-security.ini'));
+        $this->assertStringContainsString('upload_max_filesize=${PHP_UPLOAD_MAX_FILESIZE:-20M}', $ini);
+        $this->assertStringContainsString('post_max_size=${PHP_POST_MAX_SIZE:-25M}', $ini);
     }
 
     public function test_caddy_sandboxes_responses_that_do_not_reach_php(): void

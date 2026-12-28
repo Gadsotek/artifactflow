@@ -94,6 +94,22 @@ final class TwoFactorOperatorRecoveryTest extends TestCase
             ->assertRedirect('/settings/two-factor');
     }
 
+    public function test_clearing_enforcement_preserves_the_saved_html_limit_under_a_lower_ceiling(): void
+    {
+        $admin = $this->createLockedAdmin();
+        config(['pages.max_html_bytes' => 32]);
+        app(DisableTwoFactorForOperator::class)->handle(
+            email: $admin->email,
+            reason: 'device lost during restore drill',
+            clearEnforcement: true,
+            force: true,
+        );
+        $this->assertDatabaseHas('installation_settings', [
+            'max_html_bytes' => 64,
+            'two_factor_required_for_system_admins' => false,
+        ]);
+    }
+
     public function test_break_glass_handler_refuses_http_context_and_no_network_route_exists(): void
     {
         $admin = $this->createLockedAdmin('http-admin@example.test');

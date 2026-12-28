@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Application\Administration\InstallationLimitSettings;
 use App\Application\ExternalSharing\ExternalShareInventoryView;
 use App\Application\Identity\WorkspaceContext;
 use App\Application\Identity\WorkspaceInvitationOverview;
@@ -40,6 +41,7 @@ use App\Http\Support\ImageNormalizationRejectionResponse;
 use App\Http\Support\PdfProcessingRejectionResponse;
 use App\Http\Support\XlsxProcessingRejectionResponse;
 use App\Models\Page;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -125,7 +127,7 @@ final class PageController
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, InstallationLimitSettings $limits): View
     {
         $user = $this->authenticatedUser($request);
         $editableWorkspaces = $this->workspaceContext->editableItemsFor($user);
@@ -160,6 +162,7 @@ final class PageController
             'draftPreviewCapabilityUrl' => route('artifact-previews.draft-capabilities.store'),
             'draftPreviewUrl' => app(ArtifactPreviewUrl::class)->draftEndpointUrl(),
             'editableWorkspaces' => $editableWorkspaces,
+            'htmlMaxBytes' => $limits->current()->maxHtmlBytes,
             'parentPages' => $parentPages,
             'pdfArtifactsEnabled' => $this->pdfProcessorConfiguration->enabled(),
             'xlsxArtifactsEnabled' => $this->xlsxProcessorConfiguration->enabled(),
@@ -174,7 +177,7 @@ final class PageController
     /**
      * @throws ValidationException
      */
-    public function store(StorePageRequest $request, CreatePage $createPage): RedirectResponse|Response
+    public function store(StorePageRequest $request, CreatePage $createPage): JsonResponse|RedirectResponse|Response
     {
         $user = $this->authenticatedUser($request);
 
@@ -223,6 +226,14 @@ final class PageController
             throw ValidationException::withMessages([
                 $field => $exception->getMessage(),
             ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'saved' => true,
+                'page_uid' => $page->uid,
+                'url' => route('pages.show', $page, false),
+            ], 201);
         }
 
         return redirect()->route('pages.show', $page);

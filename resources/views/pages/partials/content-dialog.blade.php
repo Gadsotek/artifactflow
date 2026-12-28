@@ -57,10 +57,12 @@
                 class="space-y-4"
                 method="POST"
                 action="{{ route('pages.versions.store', $page) }}"
+                enctype="multipart/form-data"
                 data-content-editor
                 data-editor-unsaved-guard
                 data-editor-capabilities="{{ $page->type === PageType::Markdown ? 'rich-markdown' : 'line-numbers syntax-highlighting' }}"
                 data-editor-language="{{ $page->type === PageType::Markdown ? 'markdown' : 'html' }}"
+                data-editor-line-ending="{{ $editorLineEnding }}"
                 data-editor-layout="{{ $page->type === PageType::Markdown ? 'rich' : 'source' }}"
             >
                 @csrf
@@ -88,13 +90,14 @@
                 <div class="min-w-0">
                     <label class="sr-only" for="page-content-editor">Page source</label>
                     <div class="artifactflow-editor-shell" data-source-editor-mount></div>
+                    {{-- HTML parsing drops the first LF immediately after the opening textarea tag. --}}
                     <textarea
                         class="min-h-[32rem] w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
                         id="page-content-editor"
                         name="content"
                         data-editor-textarea
                         required
-                    >{{ old('content', $sourcePreview) }}</textarea>
+                    >{{ "\n" }}{{ old('content', $sourcePreview) }}</textarea>
                     <div class="mt-2 flex items-center justify-between text-xs text-zinc-500">
                         <span data-editor-status>{{ $page->type === PageType::Markdown ? 'Rich Markdown editor ready' : 'Source editor ready' }}</span>
                         <span data-editor-count></span>

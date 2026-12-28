@@ -22,7 +22,7 @@
 		not path /artifact-previews/draft
 	}
 	request_body @otherRequestBodies {
-		max_size 25MB
+		max_size {$CADDY_MAX_BODY:25MB}
 	}
 
 	# The artifact origin is deliberately cookieless. This role-scoped edge

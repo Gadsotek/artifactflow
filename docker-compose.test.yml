@@ -1,12 +1,28 @@
 services:
   app:
+    # Operator overrides must not change the default limits under test.
+    environment: &test-limits
+      PAGE_HTML_MAX_BYTES: "5242880"
+      PAGE_IMAGE_MAX_BYTES: "5242880"
+      PAGE_MARKDOWN_MAX_BYTES: "5242880"
+      ARTIFACT_MAX_BYTES: "10485760"
+      PHP_UPLOAD_MAX_FILESIZE: 20M
+      PHP_POST_MAX_SIZE: 25M
+      CADDY_MAX_BODY: 25MB
+      ARTIFACT_DRAFT_PREVIEW_MAX_BODY: 6MB
     volumes:
       - ./docker/e2e.env:/var/www/html/.env:ro
 
   e2e-app:
+    # Exercise an operator-raised HTML ceiling on both isolated browser origins.
+    environment: &e2e-html-limits
+      <<: *test-limits
+      PAGE_HTML_MAX_BYTES: "6291456"
+      ARTIFACT_DRAFT_PREVIEW_MAX_BODY: 7MB
     volumes:
       - ./docker/e2e.env:/var/www/html/.env:ro
 
   e2e-artifact-host:
+    environment: *e2e-html-limits
     volumes:
       - ./docker/e2e.env:/var/www/html/.env:ro

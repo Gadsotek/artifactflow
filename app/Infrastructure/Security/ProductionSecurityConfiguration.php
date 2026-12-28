@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Security;
 
-use App\Application\Administration\InstallationLimitCeilings;
 use App\Application\Identity\TurnstileConfiguration;
 use App\Application\PageCatalog\ImageArtifactLimits;
 use App\Application\PageCatalog\ImageNormalizationConfiguration;
@@ -529,24 +528,9 @@ final readonly class ProductionSecurityConfiguration
 
     private function ensureArtifactReadLimitCanServeHtmlWrites(): void
     {
-        if ($this->positiveInt('pages.max_html_bytes') > InstallationLimitCeilings::CONTENT_BYTES) {
-            throw new RuntimeException('HTML write limit must not exceed the production HTTP request envelope.');
-        }
-
-        if ($this->positiveInt('pages.max_markdown_bytes') > InstallationLimitCeilings::CONTENT_BYTES) {
-            throw new RuntimeException('Markdown write limit must not exceed the HTTP request envelope.');
-        }
-
-        if ($this->positiveInt('pages.max_image_bytes') > InstallationLimitCeilings::CONTENT_BYTES) {
-            throw new RuntimeException('Image write limit must not exceed the production HTTP request envelope.');
-        }
-
-        if ($this->positiveInt('pages.artifact_max_bytes') < max(
-            $this->positiveInt('pages.max_html_bytes'),
-            $this->positiveInt('pages.max_markdown_bytes'),
-            $this->positiveInt('pages.max_image_bytes'),
-        )) {
-            throw new RuntimeException('Artifact read limit must be greater than or equal to every content write limit.');
+        $problem = ArtifactRequestLimits::configurationProblem($this->config);
+        if ($problem !== null) {
+            throw new RuntimeException($problem);
         }
     }
 

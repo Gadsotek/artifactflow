@@ -29,6 +29,7 @@
                 action="{{ route('pages.store') }}"
                 enctype="multipart/form-data"
                 data-create-page-form
+                data-html-max-bytes="{{ $htmlMaxBytes }}"
                 data-native-submit
                 data-content-editor
                 data-editor-capabilities="rich-markdown source-code"
@@ -41,6 +42,7 @@
                 data-create-page-category
             >
                 @csrf
+                <div hidden data-editor-save-error role="alert" class="border-l-4 border-red-600 bg-red-50 px-4 py-3 text-sm text-red-950 dark:bg-red-950 dark:text-red-100"></div>
 
                 <section class="af-create-source-grid" data-create-page-essential-fields>
                     <div class="af-create-section-heading">
@@ -235,9 +237,9 @@
                             id="create-page-content-editor"
                             name="content"
                             data-editor-textarea
-                        >{{ old('content') }}</textarea>
+                        >{{ "\n" }}{{ old('content') }}</textarea>
                         <div class="mt-2 flex items-center justify-between text-xs text-zinc-500">
-                            <span data-editor-status>Rich Markdown editor ready</span>
+                            <span data-editor-status aria-live="polite">Rich Markdown editor ready</span>
                             <span data-editor-count></span>
                         </div>
                     </div>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Security;
 
 use App\Application\PageCatalog\ImageNormalizationConfiguration;
+use App\Infrastructure\Security\ArtifactRequestLimits;
 use App\Infrastructure\Security\ProductionSecurityConfiguration;
 use RuntimeException;
 use Symfony\Component\Process\Process;
@@ -1227,7 +1228,7 @@ final class ProductionSecurityConfigurationTest extends TestCase
             'pages.artifact_max_bytes' => 512,
         ]);
 
-        $this->assertUnsafeConfiguration('Artifact read limit must be greater than or equal to every content write limit.');
+        $this->assertUnsafeConfiguration('ARTIFACT_MAX_BYTES must be at least PAGE_HTML_MAX_BYTES.');
     }
 
     public function test_artifact_read_limit_must_cover_markdown_write_limit(): void
@@ -1255,15 +1256,108 @@ final class ProductionSecurityConfigurationTest extends TestCase
         $this->assertUnsafeConfiguration('Artifact read limit must be greater than or equal to every content write limit.');
     }
 
-    public function test_html_write_limit_must_fit_the_production_http_request_envelope(): void
+    public function test_html_limit_does_not_allow_a_shared_read_limit_above_64_mib(): void
+    {
+        $this->configureSafeProductionValues();
+        config(['pages.artifact_max_bytes' => 67108864]);
+        app(ProductionSecurityConfiguration::class)->ensureSafe();
+        config(['pages.artifact_max_bytes' => 67108865]);
+        $this->assertUnsafeConfigurationContains('ARTIFACT_MAX_BYTES');
+    }
+
+    public function test_html_limit_can_exceed_five_mib_when_every_request_limit_fits(): void
     {
         $this->configureSafeProductionValues();
         config([
-            'pages.max_html_bytes' => 5 * 1024 * 1024 + 1,
+            'pages.max_html_bytes' => 8 * 1024 * 1024,
             'pages.artifact_max_bytes' => 10 * 1024 * 1024,
         ]);
 
-        $this->assertUnsafeConfiguration('HTML write limit must not exceed the production HTTP request envelope.');
+        $this->assertUnsafeConfigurationContains('ARTIFACT_DRAFT_PREVIEW_MAX_BODY');
+
+        config(['pages.draft_preview_max_body' => '9MB']);
+        app(ProductionSecurityConfiguration::class)->ensureSafe();
+
+        config(['pages.caddy_max_body' => '8MiB']);
+        $this->assertUnsafeConfigurationContains('CADDY_MAX_BODY');
+
+        config(['pages.caddy_max_body' => '9MiB', 'pages.max_markdown_bytes' => 5 * 1024 * 1024 + 1]);
+        $this->assertUnsafeConfigurationContains('Markdown write limit');
+    }
+
+    public function test_small_html_limit_cannot_hide_an_undersized_shared_body_limit(): void
+    {
+        $this->configureSafeProductionValues();
+        $mib = 1024 * 1024;
+        config([
+            'pages.max_html_bytes' => $mib,
+            'pages.max_markdown_bytes' => 5 * $mib,
+            'pages.max_image_bytes' => 5 * $mib,
+            'pages.artifact_max_bytes' => 10 * $mib,
+            'pages.caddy_max_body' => '2MiB',
+            'pages.draft_preview_max_body' => '2MiB',
+        ]);
+        $this->assertUnsafeConfigurationContains('CADDY_MAX_BODY');
+        config(['pages.max_image_bytes' => $mib]);
+        $this->assertUnsafeConfigurationContains('CADDY_MAX_BODY');
+        config(['pages.max_image_bytes' => 5 * $mib, 'pages.max_markdown_bytes' => $mib]);
+        $this->assertUnsafeConfigurationContains('CADDY_MAX_BODY');
+        config(['pages.caddy_max_body' => '7MiB']);
+        app(ProductionSecurityConfiguration::class)->ensureSafe();
+
+        config(['pages.caddy_max_body' => '2MiB', 'image_parser.enabled' => false, 'image_parser.shared_secret' => '']);
+        app(ProductionSecurityConfiguration::class)->ensureSafe();
+    }
+
+    public function test_html_limit_is_the_only_draft_limit_while_binary_files_and_markdown_share_body_limits(): void
+    {
+        $mib = 1024 * 1024;
+        $limits = new ArtifactRequestLimits('1M', '6M', '6MiB', '2MiB');
+        $this->assertNull($limits->problem($mib, 5 * $mib, 0));
+        $this->assertStringContainsString('PHP_UPLOAD_MAX_FILESIZE', (string) $limits->problem($mib, $mib, 5 * $mib));
+        $limits = new ArtifactRequestLimits('5M', '6M', '7MiB', '2MiB');
+        $this->assertStringContainsString('PHP_POST_MAX_SIZE', (string) $limits->problem($mib, $mib, 5 * $mib));
+        $limits = new ArtifactRequestLimits('5M', '5M', '7MiB', '2MiB');
+        $this->assertStringContainsString('PHP_POST_MAX_SIZE', (string) $limits->problem($mib, 5 * $mib, 0));
+    }
+
+    public function test_html_limit_checks_the_effective_php_upload_limit_and_shared_read_ceiling(): void
+    {
+        $this->configureSafeProductionValues();
+        config([
+            'pages.max_html_bytes' => 21 * 1024 * 1024,
+            'pages.artifact_max_bytes' => 64 * 1024 * 1024,
+            'pages.draft_preview_max_body' => '22MiB',
+        ]);
+        $this->assertUnsafeConfigurationContains('PHP_UPLOAD_MAX_FILESIZE');
+
+        config(['pages.max_html_bytes' => 64 * 1024 * 1024 + 1]);
+        $this->assertUnsafeConfigurationContains('PAGE_HTML_MAX_BYTES');
+
+        config(['pages.max_html_bytes' => '8MiB']);
+        $this->assertUnsafeConfigurationContains('PAGE_HTML_MAX_BYTES');
+    }
+
+    public function test_html_limit_distinguishes_php_and_caddy_units_and_reserves_multipart_space(): void
+    {
+        $html = 32 * 1024 * 1024;
+        $body = (string) ($html + 65536);
+        $this->assertNull((new ArtifactRequestLimits('32M', '33M', $body, '33MiB'))->problem($html, 0, 0));
+        $this->assertNull((new ArtifactRequestLimits('32768K', '1G', '34MB', '34MB'))->problem($html, 0, 0));
+
+        foreach ([
+            ['31M', '33M', '34MB', '34MB', 'PHP_UPLOAD_MAX_FILESIZE'],
+            ['32M', '32M', '34MB', '34MB', 'PHP_POST_MAX_SIZE'],
+            ['32M', '33M', '33MB', '34MB', 'CADDY_MAX_BODY'],
+            ['32M', '33M', '34MB', (string) ($html + 65535), 'ARTIFACT_DRAFT_PREVIEW_MAX_BODY'],
+            ['32MB', '33M', '34MB', '34MB', 'PHP_UPLOAD_MAX_FILESIZE'],
+            ['32M', '0', '34MB', '34MB', 'PHP_POST_MAX_SIZE'],
+            ['32M', '33M', 'bogus', '34MB', 'CADDY_MAX_BODY'],
+            ['32M', '33M', '34MB', '99999999999999999999GB', 'ARTIFACT_DRAFT_PREVIEW_MAX_BODY'],
+        ] as [$upload, $post, $normal, $draft, $setting]) {
+            $problem = (new ArtifactRequestLimits($upload, $post, $normal, $draft))->problem($html, 0, 0);
+            $this->assertStringContainsString($setting, (string) $problem);
+        }
     }
 
     public function test_image_write_limit_must_fit_the_production_http_request_envelope(): void
