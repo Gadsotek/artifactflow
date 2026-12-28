@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -66,6 +66,17 @@ async function openLargeHtmlForm(page: Page) {
   await expect(form).toHaveAttribute('data-editor-language', 'html');
   await expect(form).toHaveAttribute('data-editor-ready', 'true');
   return form;
+}
+
+async function enterHtmlDraft(form: Locator, draft: string) {
+  // Place the caret in CodeMirror's line. fill() selects the entire editable
+  // DOM, including the line wrapper, and can leave Firefox's editor empty.
+  const editor = form.locator('[data-source-editor-mount] .cm-content');
+  await editor.click();
+  await expect(editor).toBeFocused();
+  await form.page().keyboard.insertText(draft);
+  await expect(editor).toHaveText(draft);
+  await expect(form.locator('textarea[name="content"]')).toHaveValue(draft);
 }
 
 async function holdRequest(page: Page, url: string | RegExp) {
@@ -253,9 +264,7 @@ test('choosing HTML while Markdown is loading preserves the editor and rejected 
     await expect(form).toHaveAttribute('data-create-page-mode-ready', 'true');
     await form.locator('select[name="type"]').selectOption('html_artifact');
     await mode.selectOption('html_paste');
-    await expect(form.locator('.cm-content')).toBeVisible();
-    await form.locator('.cm-content').fill('<p>Keep this draft</p>');
-    await expect(form.locator('textarea[name="content"]')).toHaveValue('<p>Keep this draft</p>');
+    await enterHtmlDraft(form, '<p>Keep this draft</p>');
   } finally {
     markdown.release();
   }
@@ -276,8 +285,7 @@ test('raised HTML limit allows a 6 MiB upload in draft and saved previews @artif
   const form = await openLargeHtmlForm(page);
   const mode = form.locator('select[name="mode"]');
   await mode.selectOption('html_paste');
-  await form.locator('.cm-content').fill('<p>Local draft</p>');
-  await expect(form.locator('[name="content"]')).toHaveValue('<p>Local draft</p>');
+  await enterHtmlDraft(form, '<p>Local draft</p>');
   await mode.selectOption('html_upload');
   const start = '<!doctype html><html><body><!--';
   const end = '--><p id="complete">End of report</p></body></html>';
