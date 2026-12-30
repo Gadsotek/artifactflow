@@ -18,13 +18,13 @@ for (const [consumer, consumerRequire] of [
 ]) {
   const { Minimatch } = consumerRequire('minimatch');
 
-  // GHSA-3924-r96c-gp9w: check the version resolved by each ESLint consumer.
-  test(`${consumer} resolves minimatch 11.0.10 or later`, () => {
+  // GHSA-3924-r96c-gp9w and GHSA-p9q2-3w37-w9wr apply to both ESLint consumers.
+  test(`${consumer} resolves minimatch 11.0.25 or later`, () => {
     const { version } = consumerRequire('minimatch/package.json');
     const [major, minor, patch] = version.split('.').map(Number);
 
     assert.ok(
-      major > 11 || (major === 11 && (minor > 0 || patch >= 10)),
+      major > 11 || (major === 11 && (minor > 0 || patch >= 25)),
       `${consumer} resolved vulnerable minimatch ${version}`,
     );
   });
