@@ -623,7 +623,7 @@ test('saved HTML artifact executes only inside the controller-served sandbox @ar
   await expect(sourceEditor).toBeVisible();
   await sourceEditor.click();
   await expect(sourceEditor).toBeFocused();
-  await page.keyboard.insertText(`<!doctype html>
+  const draft = `<!doctype html>
 <html>
   <head>
     <title>Saved preview sandbox</title>
@@ -986,7 +986,8 @@ test('saved HTML artifact executes only inside the controller-served sandbox @ar
       };
     </script>
   </body>
-</html>`);
+</html>`;
+  await page.keyboard.insertText(draft);
 
   // Guard against a lost editor sync: the content must be present before saving,
   // otherwise the redirect assertion below fails opaquely on an empty-content error.
@@ -999,20 +1000,49 @@ test('saved HTML artifact executes only inside the controller-served sandbox @ar
   await titleInput.fill(title);
   await expect(titleInput).toHaveValue(title);
 
-  const previewResponsePromise = page.waitForResponse(
-    (response) =>
-      response.request().resourceType() === 'document' &&
-      new URL(response.url()).pathname.startsWith('/artifact-previews/'),
-  );
+  // Check again after focus leaves CodeMirror. Inspect only byte counts if
+  // the multipart save fails, without recording the draft or signed URLs.
+  const source = editorForm.locator('[data-editor-textarea]');
+  await expect(source).toBeEnabled();
+  await expect(editorForm.locator('select[name="mode"]')).toHaveValue('html_paste');
+  const expectedBytes = Buffer.byteLength(draft);
+  expect(await source.evaluate((field: HTMLTextAreaElement) => new Blob([field.value]).size))
+    .toBe(expectedBytes);
+  await editorForm.evaluate((form: HTMLFormElement) => {
+    form.addEventListener('formdata', ({ formData }) => {
+      // editor-form.js replaces content with html_source immediately after
+      // constructing FormData. Read the resulting file after that handler.
+      queueMicrotask(() => {
+        const file = formData.get('html_source');
+        form.dataset.e2eSourceBytes = file instanceof File ? String(file.size) : 'missing';
+      });
+    }, { once: true });
+  });
 
-  await page.getByRole('button', { name: 'Save page' }).click();
+  const [previewResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().resourceType() === 'document' &&
+        new URL(response.url()).pathname.startsWith('/artifact-previews/'),
+    ),
+    page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url() === `${baseUrl}/pages`,
+    ).then(async (response) => {
+      if (response.status() === 201) return;
+      const bytes = await editorForm.getAttribute('data-e2e-source-bytes', { timeout: 2000 })
+        .catch(() => null);
+      throw new Error(
+        `POST /pages returned HTTP ${response.status()}. Expected ${expectedBytes} bytes, ` +
+          `html_source in FormData was ${bytes ?? 'unobserved'}.`,
+      );
+    }),
+    page.getByRole('button', { name: 'Save page' }).click(),
+  ]);
 
-  // Native form submission redirects to the saved page, which loads the
-  // signed preview on the artifact origin.
+  // A confirmed JSON creation navigates to the page and its signed preview.
   await expect(page).toHaveURL(/\/pages\/[0-9a-hjkmnp-tv-z]{26}$/u, { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 20_000 });
 
-  const previewResponse = await previewResponsePromise;
   const hardenedPreviewBody = await previewResponse.text();
   expect(await previewResponse.headerValue('x-dns-prefetch-control')).toBe('off');
   expect(hardenedPreviewBody).not.toContain('static-numeric-preconnect');

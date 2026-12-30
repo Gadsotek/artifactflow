@@ -9,7 +9,7 @@
     "node": ">=20.18.1"
   },
   "dependencies": {
-    "mcp-remote": "0.19.1"
+    "mcp-remote": "0.20.0"
   },
   "overrides": {
     "undici": "7.30.1"

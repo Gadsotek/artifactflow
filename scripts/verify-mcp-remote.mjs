@@ -3,13 +3,13 @@ import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const EXPECTED_VERSION = '0.19.1';
+const EXPECTED_VERSION = '0.20.0';
 const EXPECTED_NODE_RANGE = '>=20.18.1';
-const EXPECTED_LOCK_SHA256 = '0fd7839af6bdafa71d16f59cfee3c1dd667324f8434e1987b20baf706e620a89';
+const EXPECTED_LOCK_SHA256 = 'bddd690a9935d9cd8bd5c5bac3153983df339d1a709fedc4446387f5d78ab643';
 const EXPECTED_UNDICI_VERSION = '7.30.1';
 const MINIMUM_NODE_VERSION = [20, 18, 1];
 const EXPECTED_INTEGRITY =
-  'sha512-RLeaQ84XIgeZV9x1GLKNyA+tmFEDE4bnoROkYDlwyfvsQxb3pTN7GJOnpmzki0C5hGWTTAVVPGSayFLjxaRCjA==';
+  'sha512-miV5+8XUte3MF3Bv0NOxJiz3wdmvlbY49P4sU0qp6D5v//+vh39+1/+UoNla79bmkW7XCqch8a8/Zd1j6CEoAw==';
 const EXPECTED_UNDICI_INTEGRITY =
   'sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==';
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,7 +63,7 @@ requireCondition(
 );
 requireCondition(
   createHash('sha256').update(lockBytes).digest('hex') === EXPECTED_LOCK_SHA256,
-  'The bridge package-lock fingerprint changed; review it and update the expected fingerprint.',
+  'The bridge package-lock fingerprint changed. Run node scripts/review-mcp-remote.mjs to review the candidate.',
 );
 requireCondition(
   connectorSource.includes(`MCP_REMOTE_LOCK_SHA256="${EXPECTED_LOCK_SHA256}"`),
