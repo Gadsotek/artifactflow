@@ -3,7 +3,7 @@
 [MCP setup](mcp.md)
 
 Claude's supported Desktop JSON path cannot supply ArtifactFlow's static
-bearer token directly. The connector therefore uses `mcp-remote@0.19.1` for
+bearer token directly. The connector therefore uses `mcp-remote@0.20.0` for
 all supported local clients, including Codex releases that need the stdio bridge.
 
 The [Claude Desktop extension](mcp-desktop.md) packages the same reviewed lock
@@ -40,29 +40,53 @@ that receives bearer tokens. Its PR will intentionally fail the integrity gate
 until the upstream delta and published tarball have been reviewed. Do not
 remove the fingerprint check or automatically approve whatever the lock contains.
 
-After reviewing the exact version, full lock delta, and published SHA-512 tarball
-integrity, synchronize the connector, verifier, smoke, and regression fixture pins
-in one command, substituting the values from that review:
+When Dependabot opens or updates a bridge PR, the CI workflow runs a read-only
+preview. Open its Actions summary for the upstream comparison, verified hashes,
+proposed Desktop version, and files to update. The independent fingerprint gate
+stays red until a maintainer reviews and applies the change.
+
+On the PR branch, run the command from the summary. Its `--expect-lock`
+argument binds it to the exact lockfile GitHub checked. A newer Dependabot
+update invalidates the old command. Review the upstream changes before
+confirming the displayed version once. To start a fresh review locally, run
+the command without a fingerprint.
+
+```sh
+node scripts/review-mcp-remote.mjs
+```
+
+The command downloads the exact HTTPS npm tarball without installing it and
+checks its SHA-512. It reverses the four expected lock changes in memory and
+requires the previous reviewed SHA-256 to match. It also checks the manifest,
+connector, verifier, smoke and test fixtures. Enter `approve VERSION` at the
+prompt to update them, bump the Desktop patch version, update the documentation
+and record the fingerprints. Enter alone cancels. The command checks for edits
+before writing and runs the independent verifier after applying the update.
+Use `--check` for preview only. Noninteractive runs cannot apply changes.
+Neither CI nor the command commits or pushes.
+
+When other dependencies or the lock format change, review the entire delta
+separately. After independently verifying the tarball and lock, pass the exact
+values to the offline helper and update the Desktop version and docs manually.
 
 ```sh
 node scripts/update-mcp-remote-pins.mjs \
   --reviewed-version VERSION \
   --reviewed-lock-sha256 LOCK_SHA256 \
   --reviewed-integrity TARBALL_SHA512_INTEGRITY
-node --test scripts/update-mcp-remote-pins.test.mjs
-node scripts/verify-mcp-remote.mjs
-make test TEST_FILTER=ConnectMcp
 ```
 
 The helper checks the explicit values against the exact candidate bytes and
 validates every target before writing. It refuses unexpected source drift,
 changes to the Node.js floor or Undici override, reintroduced Express, qs, or
 proxy-addr packages, and non-registry or unhashed packages.
-It does not fetch, install, commit, push, or replace the human review. Record the
-review here, run a clean locked install and the authenticated smoke below, then
-run the repository's full required gates before committing.
+For both paths, document the upstream behavior changes here, run the checks
+below and verify the Desktop bundle. Run the full required gates before committing.
 
 ```sh
+node --test scripts/update-mcp-remote-pins.test.mjs
+node scripts/verify-mcp-remote.mjs
+make test TEST_FILTER=ConnectMcp
 npm ci --engine-strict --ignore-scripts --prefix scripts/mcp-remote-bridge
 node scripts/verify-mcp-remote.mjs --installed
 npm audit --package-lock-only --prefix scripts/mcp-remote-bridge --audit-level=moderate
@@ -104,6 +128,24 @@ when releasing the extension, including its sensitive token setting and the
 built-in runtime. Update the extension version when its distributed contents
 change, including a reviewed bridge upgrade. The bundle does not install
 updates itself. Preserve the original bridge smoke and all existing gates.
+
+## Reviewed version 0.20.0
+
+The [upstream changes](https://github.com/punkpeye/mcp-remote/compare/v0.19.1...v0.20.0)
+through commit `501775bcbdd2db8747d4ba492fcd3c0681079003` close the initial
+HTTP probe and end Streamable HTTP sessions on shutdown. The bridge reopens
+dropped notification streams with bounded backoff. Kerberos authentication
+requires the new `--negotiate` option. ArtifactFlow keeps its existing static
+bearer header and leaves that option off.
+
+The published JavaScript matches those changes. Only the bridge requirement,
+version, tarball URL and integrity changed in the lock. The Node.js floor and
+Undici override are unchanged. The Desktop extension advances to 1.0.19.
+
+The independently checked tarball integrity is
+`sha512-miV5+8XUte3MF3Bv0NOxJiz3wdmvlbY49P4sU0qp6D5v//+vh39+1/+UoNla79bmkW7XCqch8a8/Zd1j6CEoAw==`.
+The reviewed lock SHA-256 is
+`bddd690a9935d9cd8bd5c5bac3153983df339d1a709fedc4446387f5d78ab643`.
 
 ## Reviewed version 0.19.1
 

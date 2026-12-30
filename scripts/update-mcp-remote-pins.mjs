@@ -1,18 +1,17 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 // Run only after reviewing the upstream delta and independently checking the
 // published tarball. Explicit values bind that review to these exact bytes.
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (path) => readFileSync(resolve(root, path), 'utf8');
+const script = fileURLToPath(import.meta.url);
 const requireCondition = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
-function update() {
+function reviewedValues() {
   const { values } = parseArgs({
     options: {
       'reviewed-version': { type: 'string' },
@@ -20,11 +19,17 @@ function update() {
       'reviewed-integrity': { type: 'string' },
     },
   });
-  const version = values['reviewed-version'];
-  const hash = values['reviewed-lock-sha256'];
-  const integrity = values['reviewed-integrity'];
+  return {
+    version: values['reviewed-version'],
+    hash: values['reviewed-lock-sha256'],
+    integrity: values['reviewed-integrity'],
+  };
+}
+
+export function planPins(root, { version, hash, integrity }) {
+  const read = (path) => readFileSync(resolve(root, path), 'utf8');
   requireCondition(
-    /^\d+\.\d+\.\d+$/u.test(version ?? ''),
+    typeof version === 'string' && /^\d+\.\d+\.\d+$/u.test(version),
     'Pass --reviewed-version with the exact reviewed stable version.',
   );
   requireCondition(
@@ -32,7 +37,7 @@ function update() {
     'Pass --reviewed-lock-sha256 with the reviewed lock fingerprint.',
   );
   requireCondition(
-    /^sha512-[A-Za-z0-9+/]{86}==$/u.test(integrity ?? ''),
+    typeof integrity === 'string' && /^sha512-[A-Za-z0-9+/]{86}==$/u.test(integrity),
     'Pass --reviewed-integrity with the independently verified SHA-512 tarball integrity.',
   );
 
@@ -155,23 +160,39 @@ function update() {
         `Regression pins have drifted in ${path}.`,
       );
     }
-    return [
+    return {
       path,
-      source
+      before: source,
+      after: source
         .replaceAll(previousBridgeVersion, version)
         .replaceAll(oldHash, hash)
         .replaceAll(oldIntegrity, integrity),
-    ];
+    };
   });
-  for (const [path, content] of changes) writeFileSync(resolve(root, path), content);
-  console.log(
-    `Updated reviewed mcp-remote@${version} pins in ${changes.length} files. Run the verifier, connector tests, and installed smoke; document the upstream review.`,
-  );
+  return { changes, oldVersion, oldHash, oldIntegrity };
 }
 
-try {
-  update();
-} catch (error) {
-  console.error(error.message);
-  process.exitCode = 1;
+export function writePins(root, changes) {
+  for (const { path, before } of changes) {
+    requireCondition(
+      readFileSync(resolve(root, path), 'utf8') === before,
+      `${path} changed during review. Start again.`,
+    );
+  }
+  for (const { path, after } of changes) writeFileSync(resolve(root, path), after);
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === script) {
+  try {
+    const root = resolve(dirname(script), '..');
+    const pins = reviewedValues();
+    const { changes } = planPins(root, pins);
+    writePins(root, changes);
+    console.log(
+      `Updated reviewed mcp-remote@${pins.version} pins in ${changes.length} files. Run the verifier, connector tests, and installed smoke; document the upstream review.`,
+    );
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

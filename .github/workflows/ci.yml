@@ -171,6 +171,13 @@ jobs:
           node-version: '26'
           cache: npm
 
+      - name: Preview the MCP bridge update
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.user.login == 'dependabot[bot]' &&
+          startsWith(github.head_ref, 'dependabot/npm_and_yarn/scripts/mcp-remote-bridge/')
+        run: node scripts/review-mcp-remote.mjs --check >> "$GITHUB_STEP_SUMMARY"
+
       - name: Install npm dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
 
