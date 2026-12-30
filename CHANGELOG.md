@@ -4,20 +4,80 @@ All notable changes to ArtifactFlow will be documented here.
 
 Review each release's upgrade notes before updating an installation.
 
-## Unreleased
+## v1.1.6 — 2026-12-30
 
-- Update `league/commonmark` from 2.11.5 to 2.12.0 and
-  `egulias/email-validator` from 4.0.5 to 4.0.7 to resolve Composer audit
-  findings. [#352](https://github.com/Gadsotek/artifactflow/issues/352)
-- Operators can [raise the HTML limit](docs/operations/configuration.md#larger-html-reports)
-  above the 5 MiB default. Apply the database migration before serving the
-  updated release. Startup, Doctor and Administration check request capacity.
-  Pasted HTML uses the same bytes for preview and saving. Failed editor
-  saves keep unsaved changes in the editor.
+This release lets operators raise the HTML report size limit, keeps drafts
+open after a failed save, and makes current external access easier to find.
+**Apply the database migration before serving the new version**, even if you
+keep the default limits.
+
+### Security
+
+- Update `league/commonmark` to 2.12.0 and `egulias/email-validator` to 4.0.7
+  to resolve the Composer audit findings.
+  [#352](https://github.com/Gadsotek/artifactflow/issues/352) ·
+  [#353](https://github.com/Gadsotek/artifactflow/pull/353)
+- Update the development dependency `minimatch` to 11.0.31 for both ESLint
+  consumers to resolve the nightly npm audit finding.
+  [#356](https://github.com/Gadsotek/artifactflow/issues/356)
+
+### Changed
+
+- Operators can raise the HTML limit from the 5 MiB default to as much as
+  64 MiB. Startup, Doctor and Administration check that the configured
+  request limits can accommodate these reports.
   [#351](https://github.com/Gadsotek/artifactflow/issues/351)
-- HTML and Markdown editors keep the selection during startup and prevent
-  edits while a confirmed save reloads the page. Switching views or saving
-  only a change summary preserves the original Markdown source.
+- When external sharing is enabled, **Current access** lists active links and
+  lets you revoke an open viewing session after someone redeems a one-time
+  link. Browse older entries separately under **Past links**.
+  [#345](https://github.com/Gadsotek/artifactflow/pull/345)
+- Update the reviewed MCP bridge to `mcp-remote` 0.20.0 and the Claude Desktop
+  extension to 1.0.19. The bridge reconnects dropped notification streams
+  and closes sessions on shutdown. Dependabot PRs now preview verified pin
+  updates for a maintainer to review and apply with one confirmation.
+  [Bridge review](docs/operations/mcp-bridge.md#upgrade-and-verification) ·
+  [#348](https://github.com/Gadsotek/artifactflow/pull/348) ·
+  [#354](https://github.com/Gadsotek/artifactflow/pull/354)
+
+### Fixed
+
+- Preview and save the same bytes for pasted HTML. A failed save keeps the
+  draft in the open editor. HTML and Markdown editors preserve the selection
+  during startup and prevent edits while a successful save reloads the page.
+  Switching views or saving only a change summary preserves the original
+  Markdown source.
+  [#353](https://github.com/Gadsotek/artifactflow/pull/353)
+- Preserve saved installation limits when an operator turns off mandatory
+  two-factor authentication during account recovery.
+  [#353](https://github.com/Gadsotek/artifactflow/pull/353)
+
+### Maintenance
+
+- Update Guzzle to 8.9.1, Guzzle Promises to 3.3.0, Laravel Echo to 2.6.5,
+  Vite to 8.4.6 and the pinned Trivy scanner to 0.77.0.
+  [#346](https://github.com/Gadsotek/artifactflow/pull/346) ·
+  [#347](https://github.com/Gadsotek/artifactflow/pull/347) ·
+  [#350](https://github.com/Gadsotek/artifactflow/pull/350) ·
+  [#355](https://github.com/Gadsotek/artifactflow/pull/355)
+
+### Upgrade from v1.1.5
+
+1. Back up the database and private artifact storage. Verify the release image
+   digests and attestations. For source deployments, rebuild the runtime images
+   and frontend assets.
+2. Check that `ARTIFACT_MAX_BYTES` is at most 64 MiB before startup. For HTML
+   above 5 MiB, [configure the read, upload and request limits together](docs/operations/configuration.md#larger-html-reports).
+   Check upstream proxies too. Markdown and image uploads retain their 5 MiB
+   ceilings.
+3. Apply the migration for the HTML write limit and refresh the artifact-host
+   database grants before serving traffic. Update every app, artifact host,
+   worker, scheduler and enabled processor replica. If you raised the HTML
+   limit, check any saved **Storage and limits** settings. Run
+   `php artisan artifactflow:doctor` on the app role.
+   [Production upgrade guide](docs/operations/production.md#first-boot-and-upgrades)
+4. If you use the shell connector, rerun `./scripts/connect-mcp.sh` to select
+   the updated bridge. If you distribute the Claude Desktop extension,
+   [build and distribute version 1.0.19](docs/operations/mcp-desktop.md) separately.
 
 ## v1.1.5 — 2026-12-26
 
