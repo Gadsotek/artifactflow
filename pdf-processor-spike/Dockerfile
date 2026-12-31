@@ -47,7 +47,7 @@ RUN apk add --no-cache \
         "musl-utils>=1.2.6-r3" \
         openjdk21-jre-headless=21.0.13.1_p2-r0 \
         "openssl>=3.5.10-r0" \
-        "sqlite-libs>=3.54.1-r1" \
+        "sqlite-libs>=3.54.1-r2" \
         "ssl_client>=1.37.0-r35" \
         "zlib>=1.4-r0" \
     && addgroup -S -g 10002 pdf-spike \

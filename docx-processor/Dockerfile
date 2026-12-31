@@ -36,7 +36,7 @@ RUN setcap -r /usr/local/bin/frankenphp \
         "musl>=1.2.6-r3" \
         "musl-utils>=1.2.6-r3" \
         "openssl>=3.5.10-r0" \
-        "sqlite-libs>=3.54.1-r1" \
+        "sqlite-libs>=3.54.1-r2" \
         "ssl_client>=1.38.0-r12" \
         tzdata=2026f-r0 \
         util-linux=2.42.4-r3 \
