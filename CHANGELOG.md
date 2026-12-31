@@ -4,13 +4,31 @@ All notable changes to ArtifactFlow will be documented here.
 
 Review each release's upgrade notes before updating an installation.
 
-## Unreleased
+## v1.1.7 — 2026-12-31
+
+This security update patches the SQLite library bundled in the runtime
+images. Upgrading from v1.1.6 requires no database migration or configuration
+changes.
 
 ### Security
 
 - Require Alpine `sqlite-libs` 3.54.1-r2 or later in the app, image parser
   and document processors to address CVE-2026-154739 and CVE-2026-154740.
-  [#358](https://github.com/Gadsotek/artifactflow/issues/358)
+  [#358](https://github.com/Gadsotek/artifactflow/issues/358) ·
+  [#359](https://github.com/Gadsotek/artifactflow/pull/359)
+
+### Upgrade from v1.1.6
+
+1. Back up the database and private artifact storage. For published images,
+   [verify the digests and attestations](docs/operations/verification.md#verifying-release-images).
+   Rebuild any images you maintain from source.
+2. If you use the [image parser](docs/operations/processors.md#images),
+   rebuild it from v1.1.7 with `make build-prod` and replace its running
+   replicas. The release workflow publishes only the app and document
+   processor images.
+3. Replace every app, artifact host, worker, scheduler and enabled document
+   processor replica. Run `php artisan artifactflow:doctor` on the app role.
+   [Production upgrade guide](docs/operations/production.md#first-boot-and-upgrades)
 
 ## v1.1.6 — 2026-12-30
 
