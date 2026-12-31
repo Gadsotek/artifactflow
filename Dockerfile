@@ -156,7 +156,7 @@ RUN apk add --no-cache --virtual .image-parser-build-deps \
         "musl-utils>=1.2.6-r3" \
         "openssl>=3.5.10-r0" \
         socat=1.8.1.3-r0 \
-        "sqlite-libs>=3.54.1-r1" \
+        "sqlite-libs>=3.54.1-r2" \
         "ssl_client>=1.37.0-r35" \
     && apk del .image-parser-build-deps
 
@@ -207,7 +207,7 @@ COPY --from=frankenphp-security-check /frankenphp-build-info.txt /usr/local/shar
 # Brotli CVE-2026-111497 is fixed in 1.2.1-r0;
 # curl/libcurl CVE-2026-92392 is fixed in 8.23.0-r0;
 # libxml2 CVE-2026-11979 is fixed in 2.13.9-r5;
-# SQLite CVE-2026-119586 is fixed in 3.54.1-r1.
+# SQLite CVE-2026-154739 and CVE-2026-154740 are fixed in 3.54.1-r2.
 RUN setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp \
     && apk add --no-cache \
         "brotli-libs>=1.2.1-r0" \
@@ -223,7 +223,7 @@ RUN setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp \
         "musl>=1.2.6-r3" \
         "musl-utils>=1.2.6-r3" \
         "openssl>=3.5.10-r0" \
-        "sqlite-libs>=3.54.1-r1" \
+        "sqlite-libs>=3.54.1-r2" \
         "ssl_client>=1.38.0-r12"
 
 RUN install-php-extensions \

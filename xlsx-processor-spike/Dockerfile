@@ -12,7 +12,7 @@ RUN apk upgrade --no-cache \
         "busybox>=1.37.0-r35" \
         "libcrypto3>=3.5.10-r0" \
         "libssl3>=3.5.10-r0" \
-        "sqlite-libs>=3.54.1-r1" \
+        "sqlite-libs>=3.54.1-r2" \
         "ssl_client>=1.37.0-r35" \
     && addgroup -S -g 10003 xlsx-spike \
     && adduser -S -D -H -u 10003 -G xlsx-spike -s /sbin/nologin xlsx-spike \

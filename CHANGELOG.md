@@ -4,6 +4,14 @@ All notable changes to ArtifactFlow will be documented here.
 
 Review each release's upgrade notes before updating an installation.
 
+## Unreleased
+
+### Security
+
+- Require Alpine `sqlite-libs` 3.54.1-r2 or later in the app, image parser
+  and document processors to address CVE-2026-154739 and CVE-2026-154740.
+  [#358](https://github.com/Gadsotek/artifactflow/issues/358)
+
 ## v1.1.6 — 2026-12-30
 
 This release lets operators raise the HTML report size limit, keeps drafts
