@@ -84,7 +84,7 @@ final class PageVersion extends Model
     }
 
     /**
-     * @return HasOne<PdfVersionFact, $this>
+     * @return HasOne<PdfVersionFact, $this, PdfVersionFact|null>
      */
     public function pdfFacts(): HasOne
     {
@@ -92,14 +92,14 @@ final class PageVersion extends Model
     }
 
     /**
-     * @return HasOne<XlsxVersionFact, $this>
+     * @return HasOne<XlsxVersionFact, $this, XlsxVersionFact|null>
      */
     public function xlsxFacts(): HasOne
     {
         return $this->hasOne(XlsxVersionFact::class, 'page_version_uid', 'uid');
     }
 
-    /** @return HasOne<DocxVersionFact, $this> */
+    /** @return HasOne<DocxVersionFact, $this, DocxVersionFact|null> */
     public function docxFacts(): HasOne
     {
         return $this->hasOne(DocxVersionFact::class, 'page_version_uid', 'uid');

@@ -65,7 +65,7 @@ final class ProducerAssertion extends Model
         return $this->hasMany(ExternalOriginReference::class, 'producer_assertion_uid', 'uid');
     }
 
-    /** @return HasOne<ProducerAssertion, $this> */
+    /** @return HasOne<ProducerAssertion, $this, ProducerAssertion|null> */
     public function supersededBy(): HasOne
     {
         return $this->hasOne(self::class, 'supersedes_assertion_uid', 'uid');

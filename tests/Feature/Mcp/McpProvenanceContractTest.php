@@ -151,6 +151,7 @@ final class McpProvenanceContractTest extends McpTestCase
         $storedProducer = ProducerAssertion::query()
             ->where('model_id', 'claude-opus-5-2-20260715')
             ->sole();
+        $this->assertNull($storedProducer->supersededBy()->getResults()?->uid);
         $this->assertSame(
             '2026-08-01T13:42:00.123000+00:00',
             $storedProducer->generated_at?->utc()->format('Y-m-d\TH:i:s.uP'),

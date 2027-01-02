@@ -59,6 +59,7 @@ final class ArtifactDerivativeSchemaTest extends TestCase
 
         $this->assertTrue($version->derivatives()->sole()->is($derivative));
         $this->assertTrue($version->xlsxFacts()->sole()->is($facts));
+        $this->assertSame($derivative->uid, $version->xlsxFacts()->getResults()?->manifest_derivative_uid);
         $this->assertTrue($derivative->pageVersion()->sole()->is($version));
         $this->assertTrue($facts->pageVersion()->sole()->is($version));
         $this->assertTrue($facts->manifestDerivative->is($derivative));
@@ -118,6 +119,7 @@ final class ArtifactDerivativeSchemaTest extends TestCase
 
         $this->assertTrue($version->derivatives()->sole()->is($derivative));
         $this->assertTrue($version->docxFacts()->sole()->is($facts));
+        $this->assertSame($derivative->uid, $version->docxFacts()->getResults()?->preview_derivative_uid);
         $this->assertTrue($facts->pageVersion()->sole()->is($version));
         $this->assertTrue($facts->previewDerivative->is($derivative));
         $this->assertSame(ArtifactDerivativeKind::DocxPreviewPdf, $derivative->kind);
