@@ -45,6 +45,7 @@ final class PdfArtifactSchemaTest extends TestCase
         $this->assertSame(7, $fact->page_count);
         $this->assertSame(PdfExtractionState::Indexed, $fact->extraction_state);
         $this->assertTrue($version->pdfFacts()->sole()->is($fact));
+        $this->assertSame(7, $version->pdfFacts()->getResults()?->page_count);
 
         $version->delete();
         $this->assertDatabaseMissing('pdf_version_facts', ['page_version_uid' => $version->uid]);
