@@ -3,13 +3,13 @@ import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const EXPECTED_VERSION = '0.20.0';
+const EXPECTED_VERSION = '0.21.1';
 const EXPECTED_NODE_RANGE = '>=20.18.1';
-const EXPECTED_LOCK_SHA256 = 'bddd690a9935d9cd8bd5c5bac3153983df339d1a709fedc4446387f5d78ab643';
+const EXPECTED_LOCK_SHA256 = 'c8fe14fc1b57e8fc1d5d97451fb1c73f0bdf33c7a4dce5b98fa726c516ee4e6a';
 const EXPECTED_UNDICI_VERSION = '7.30.1';
 const MINIMUM_NODE_VERSION = [20, 18, 1];
 const EXPECTED_INTEGRITY =
-  'sha512-miV5+8XUte3MF3Bv0NOxJiz3wdmvlbY49P4sU0qp6D5v//+vh39+1/+UoNla79bmkW7XCqch8a8/Zd1j6CEoAw==';
+  'sha512-WkWAR9NRRcm/sw7iQTKRhVCiftAkaCqEiP34rnLh9nMoC2tNtI+qzetHBGwiHOsJiRwimUA/bv3aRSMx8khPAw==';
 const EXPECTED_UNDICI_INTEGRITY =
   'sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==';
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
